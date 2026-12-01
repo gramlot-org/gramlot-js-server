@@ -20,8 +20,6 @@ export class GramlotWorkerServer extends GramlotServer {
         this.scope.addEventListener('message', event => this.dispatch(event.data));
     }
 
-    get capabilities() { return [...super.capabilities, 'upload']; }
-
     /** The CSS URL of the theme of the page: none with inlineCss, where the document already holds it. */
     themeCss(PageClass) {
         return this.inlineCss ? [] : super.themeCss(PageClass);
