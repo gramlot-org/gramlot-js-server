@@ -8,7 +8,7 @@ are described in `.github/release-notes/`.
 
 ## [Unreleased]
 
-## [0.5.0] — YYYY-MM-DD
+## [0.5.0] — 2026-12-02
 
 The version follows the shared Gramlot 0.5.0 line: all Gramlot repositories have
 the same MAJOR.MINOR. A fix in one repository changes only its PATCH.
@@ -29,3 +29,5 @@ the same MAJOR.MINOR. A fix in one repository changes only its PATCH.
 
 - An export of a page that uses a component library with CSS imports no longer
   fails in the browser.
+- The capabilities of the serverless Worker server list `upload` once. Core 0.4.0
+  and later already announce it.
