@@ -191,7 +191,9 @@ for (const source of ['cdn', 'local']) {
             const policy = response.headers.get('content-security-policy');
             assert.ok(policy.includes(`'nonce-${bootstrap(html).nonce}'`));
             assert.equal(policy.includes('https://cdn.jsdelivr.net'), source === 'cdn');
-            assert.ok(html.includes(`<html data-gramlot-library-source="${source}">`));
+            const root = html.match(/<html[^>]*>/)[0];
+            assert.ok(root.includes(`data-gramlot-library-source="${source}"`));
+            assert.ok(root.includes('data-gramlot-theme-root="/themes/"'));
         } finally { await app.close(); await rm(folder, {recursive: true}); }
     });
 }

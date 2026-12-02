@@ -21,7 +21,7 @@ function manifest(name, template) {
             'start:bun': 'bun serve.mjs',
         },
         dependencies: {
-            '@gramlot/gramlot': '>=0.3.35',
+            '@gramlot/gramlot': '>=0.5.0 <0.6.0',
             '@gramlot/gramlot-js-server': `>=${own.version}`,
             '@gramlot/gramlot-serverless': `>=${own.version}`,
         },

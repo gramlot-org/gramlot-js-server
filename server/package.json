@@ -1,6 +1,6 @@
 {
   "name": "@gramlot/gramlot-js-server",
-  "version": "0.3.31",
+  "version": "0.5.0",
   "description": "Node.js and Bun host adapter for Gramlot JavaScript pages",
   "license": "Apache-2.0",
   "repository": {
@@ -21,7 +21,7 @@
     "node": ">=22"
   },
   "peerDependencies": {
-    "@gramlot/gramlot": ">=0.3.35",
+    "@gramlot/gramlot": ">=0.5.0 <0.6.0",
     "@gramlot/gramlot-examples": ">=0.3.26"
   },
   "peerDependenciesMeta": {

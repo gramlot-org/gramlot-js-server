@@ -84,21 +84,22 @@ try {
 
     const {page, errors} = await open(context, pathToFileURL(join(output, 'index.html')).href);
     assert.equal(await page.locator('link[rel=manifest]').count(), 0, 'file exports do not fetch a web-only manifest');
-    await page.waitForFunction(() => document.querySelector('.index-logo')?.complete);
-    assert.ok(await page.evaluate(() => document.querySelector('.index-logo').naturalWidth > 0), 'logo');
+    await page.waitForFunction(() => document.querySelector('.gramlot-index-header img')?.complete);
+    assert.ok(await page.evaluate(() => document.querySelector('.gramlot-index-header img').naturalWidth > 0), 'logo');
     assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--gramlot-brand-blue').trim()), '#235db2');
     await page.locator('#gallery-navigation-tree').getByText('Features', {exact:true}).click();
     await page.locator('#feature-tree').waitFor({state:'visible'});
     assert.equal(await page.locator('#gallery-navigation-tree .node[data-path=features]').evaluate(node => node.nextElementSibling === null), true);
     await (await galleryRow(page, 'c03')).click();
-    const frame = page.frameLocator('#frame-c03');
+    const frame = page.frameLocator('#frame-single');
     await frame.locator('#final').waitFor();
     assert.equal(await frame.locator('#final').textContent(), '80');
-    assert.equal(await page.getAttribute('#frame-c03', 'src'), `${galleryRoutes.c03}/index.html`);
-    await page.locator('#gallery-settings-button button').click();
+    assert.equal(await page.getAttribute('#frame-single', 'src'), `${galleryRoutes.c03}/index.html`);
+    const settings = page.getByRole('button', {name:'Settings', exact:true});
+    await settings.click();
     await page.locator('#index-theme input').fill('Dark');
     await page.locator('#index-theme').getByRole('option', {name:'Dark', exact:true}).click();
-    await page.locator('#gallery-settings-button button').click();
+    await settings.click();
     await frame.locator('html[data-theme="dark"]').waitFor({state: 'attached'});
     assert.deepEqual(errors, [], 'gallery page');
     await page.close();
