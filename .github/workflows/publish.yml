@@ -27,7 +27,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Require the version tag on main, matching versions and release notes
+      - name: Require the version tag on main, matching versions and a CHANGELOG.md section
         env:
           RELEASE_REF: ${{ github.ref }}
           GH_TOKEN: ${{ github.token }}
@@ -38,7 +38,7 @@ jobs:
           test "$(node -p "require('./serverless/package.json').version")" = "$version"
           test "$(node -p "require('./create/package.json').version")" = "$version"
           test "$RELEASE_REF" = "refs/tags/v$version"
-          test -f ".github/release-notes/v$version.md"
+          grep -qF "## [$version]" CHANGELOG.md || { echo "Missing CHANGELOG.md section $version"; exit 1; }
           if gh release view "v$version" >/dev/null 2>&1; then
             echo "The GitHub release v$version already exists"; exit 1
           fi
@@ -88,9 +88,13 @@ jobs:
         run: |
           set -euo pipefail
           (cd dist && sha256sum * > SHA256SUMS)
+          # The release notes are the CHANGELOG.md section of the version, without its heading.
+          awk -v heading="## [${RELEASE_TAG#v}]" 'index($0, heading) == 1 {found=1; next} found && /^## \[/ {exit} found' \
+            CHANGELOG.md > release-notes.md
+          test -s release-notes.md
           gh release create "$RELEASE_TAG" dist/* --verify-tag \
             --title "gramlot-js-server ${RELEASE_TAG#v}" \
-            --notes-file ".github/release-notes/${RELEASE_TAG}.md"
+            --notes-file release-notes.md
 
   npm:
     needs: github-release

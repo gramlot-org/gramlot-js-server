@@ -47,7 +47,7 @@ test('the static gallery: index, one route per example, stylesheets, logic modul
     assert.ok(c03.includes('"/03-named_logic_aux.js":'));
     assert.ok(c03.includes('../../../../gallery/dist/frame.js'));
     assert.match(c03, /countChange/);
-    for (const path of ['index.html', 'pages/03-controllers/01-logic/03-named_logic/index.html', 'assets/styles/pages/02-binding/01-paths_and_updates/04-freeze.css', 'themes/gramlot-base/theme.css',
+    for (const path of ['index.html', 'pages/03-controllers/01-logic/03-named_logic/index.html', 'assets/styles/pages/02-binding/01-paths_and_updates/03-setters_and_defaults.css', 'themes/gramlot-base/theme.css',
         'pages/00-html_svg/06-nested/01-child/index.html', 'assets/workers/pages/00-html_svg/06-nested/01-child.js',
         'gallery/gallery.css', 'gallery/dist/gallery.js', 'gallery/dist/frame.js', 'assets/branding/svg/gramlot-horizontal-primary.svg']) {
         assert.ok((await stat(join(output, path))).isFile(), path);

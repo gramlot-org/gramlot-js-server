@@ -83,19 +83,20 @@ try {
     browser = await engine.launch({headless: true});
 
     const {page, errors} = await open(browser, gallery);
-    await page.waitForFunction(() => document.querySelector('.index-logo')?.complete);
-    assert.ok(await page.evaluate(() => document.querySelector('.index-logo').naturalWidth > 0), 'logo');
+    await page.waitForFunction(() => document.querySelector('.gramlot-index-header img')?.complete);
+    assert.ok(await page.evaluate(() => document.querySelector('.gramlot-index-header img').naturalWidth > 0), 'logo');
     assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--gramlot-brand-blue').trim()), '#235db2');
     await (await galleryRow(page, 'c03')).click();
-    const frame = page.frameLocator('#frame-c03');
+    const frame = page.frameLocator('#frame-single');
     await frame.locator('#final').waitFor();
-    assert.equal(await page.getAttribute('#frame-c03', 'src'), galleryRoutes.c03);
-    assert.equal(await page.evaluate(() => document.getElementById('frame-c03').contentWindow.location.pathname), `${MOUNT}/${galleryRoutes.c03}`);
-    await page.locator('#gallery-settings-button button').click();
+    assert.equal(await page.getAttribute('#frame-single', 'src'), galleryRoutes.c03);
+    assert.equal(await page.evaluate(() => document.getElementById('frame-single').contentWindow.location.pathname), `${MOUNT}/${galleryRoutes.c03}`);
+    const settings = page.getByRole('button', {name:'Settings', exact:true});
+    await settings.click();
     await page.locator('#index-theme input').fill('Dark');
     await page.locator('#index-theme').getByRole('option', {name:'Dark', exact:true}).click();
-    await page.locator('#gallery-settings-button button').click();
-    await page.waitForFunction(() => document.getElementById('frame-c03').contentDocument.documentElement.getAttribute('data-theme') === 'dark');
+    await settings.click();
+    await page.waitForFunction(() => document.getElementById('frame-single').contentDocument.documentElement.getAttribute('data-theme') === 'dark');
     assert.deepEqual(errors, [], 'gallery page');
     await page.close();
 
