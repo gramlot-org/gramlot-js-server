@@ -12,6 +12,7 @@ Block ID: **GN-130-005**.
 `@gramlot/gramlot-js-server/bun` → `startServer`, `startSite` (Bun; elsewhere throws `The Bun
 host requires Bun`). Both also export `Application`, `Site`, `createApplication`, `createSite`,
 `siteApplications` (035). `@gramlot/gramlot-js-server/storage` → `Storage`, `StorageNode`.
+`@gramlot/gramlot-js-server/visual-editor` → `VisualEditorDocuments`.
 `@gramlot/gramlot` is a peer: one copy for adapter and
 pages. `Page`: `@gramlot/gramlot/page`; `GramlotServer`, `GramlotFileServer`:
 `@gramlot/gramlot/server`. Command `gramlot` (025); optional peer

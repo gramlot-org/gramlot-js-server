@@ -13,6 +13,7 @@ Block ID: **GN-130-005**.
 | `@gramlot/gramlot-js-server/node` | `startServer(options)`, `startSite(applications, options)` | Node.js 22 or later, `node:http` |
 | `@gramlot/gramlot-js-server/bun` | `startServer(options)`, `startSite(applications, options)` | Bun, `Bun.serve`; throws `The Bun host requires Bun` elsewhere |
 | `@gramlot/gramlot-js-server/storage` | `Storage`, `StorageNode` | Node.js and Bun |
+| `@gramlot/gramlot-js-server/visual-editor` | `VisualEditorDocuments` | Node.js and Bun |
 
 The two host modules also export `Application`, `Site`, `createApplication`,
 `createSite` and `siteApplications` (section 035).

@@ -36,7 +36,8 @@
   "exports": {
     "./node": "./src/node.mjs",
     "./bun": "./src/bun.mjs",
-    "./storage": "./src/storage.mjs"
+    "./storage": "./src/storage.mjs",
+    "./visual-editor": "./src/visual-editor.mjs"
   },
   "files": [
     "src",
