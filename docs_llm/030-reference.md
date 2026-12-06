@@ -8,9 +8,11 @@ Document ID: **GN-130**. [Expanded version](../docs/030-reference.md).
 
 Block ID: **GN-130-005**.
 
-`@gramlot/gramlot-js-server/node` → `startServer` (Node 22+, `node:http`);
-`@gramlot/gramlot-js-server/bun` → `startServer` (Bun; elsewhere throws `The Bun
-host requires Bun`). `@gramlot/gramlot` is a peer: one copy for adapter and
+`@gramlot/gramlot-js-server/node` → `startServer`, `startSite` (Node 22+, `node:http`);
+`@gramlot/gramlot-js-server/bun` → `startServer`, `startSite` (Bun; elsewhere throws `The Bun
+host requires Bun`). Both also export `Application`, `Site`, `createApplication`, `createSite`,
+`siteApplications` (035). `@gramlot/gramlot-js-server/storage` → `Storage`, `StorageNode`.
+`@gramlot/gramlot` is a peer: one copy for adapter and
 pages. `Page`: `@gramlot/gramlot/page`; `GramlotServer`, `GramlotFileServer`:
 `@gramlot/gramlot/server`. Command `gramlot` (025); optional peer
 `@gramlot/gramlot-examples` >=0.3.4 for the gallery.
@@ -23,7 +25,7 @@ Block ID: **GN-130-010**.
 
 `const app = await startServer(options)` ([Configuration](020-configuration.md));
 rejects when it cannot listen or read the runtime. Result: `url`
-(`http://<hostname>:<port>`), `gramlotServer` (the `GramlotServer`), `server` (`http.Server` or `Bun.Server`),
+(`http://<hostname>:<port>`), `application` (the `Application`, 035), `gramlotServer` (the `GramlotServer`), `server` (`http.Server` or `Bun.Server`),
 `close()` (clears the registry, closes connections, stops).
 
 <a id="gn-130-015"></a>
@@ -38,6 +40,7 @@ In order, each path under `mountPath`:
 | --- | --- | --- | --- |
 | `GET`/`HEAD` | `/app.webmanifest` | — | 200 `application/manifest+json` (installable root); else 404 |
 | `GET`/`HEAD` | `/assets/gramlot.js` | — | 200 runtime of `runtimeAsset()` (`GRAMLOT_DEV`) |
+| `GET`/`HEAD` | `/assets/gramlot-tools-inspector.js` | — | 200 optional inspector of the core (`gramlot.dev.openInspector`) |
 | `GET`/`HEAD` | `/themes/<path>` of the core | — | 200, type by extension |
 | `GET`/`HEAD` | key of `assets` | — | 200, its `type` |
 | `GET`/`HEAD` | `*.css`, `*.js` below pages | — | 200 file |
@@ -45,7 +48,7 @@ In order, each path under `mountPath`:
 | `POST` | `/gramlot/close` | `{pageId}` | 200 `{"ok":true}` |
 | `GET` | page path, `<path>/index.html` | — | 200 HTML bootstrap, CSP header when configured, `Set-Cookie: gramlot_owner` |
 
-Page/RPC and ordinary assets use `Cache-Control: no-store`; runtime adds `X-Content-Type-Options: nosniff`. Runtime, Markdown runtime and theme files use `no-cache` with a strong `ETag` (SHA-256 of the content; runtimes at startup, theme files once per path, mtime and size) and `Last-Modified`; a matching `If-None-Match`, or without it an `If-Modified-Since` not older than the file, answers 304 with no body. Verified collection files use fingerprinted URLs and `public, max-age=31536000, immutable`, serving the bytes verified at startup.
+Page/RPC and ordinary assets use `Cache-Control: no-store`; runtime adds `X-Content-Type-Options: nosniff`. Runtime, Markdown runtime, inspector and theme files use `no-cache` with a strong `ETag` (SHA-256 of the content; runtimes at startup, theme files once per path, mtime and size) and `Last-Modified`; a matching `If-None-Match`, or without it an `If-Modified-Since` not older than the file, answers 304 with no body. Verified collection files use fingerprinted URLs and `public, max-age=31536000, immutable`, serving the bytes verified at startup.
 A page response sets the cookie `gramlot_owner`. Every 405 has `Allow`: `GET, HEAD` runtime, themes,
 assets, companions, manifest; `POST` rpc, close; `GET` page (`HEAD` on a page: 405). Rules of the
 public [server protocol](https://gramlot.readthedocs.io/en/latest/docs/public/101-server-protocol.html), Part B.
@@ -121,3 +124,29 @@ navigation, iframe tabs and configurable frame regions. See the
 Install using HTTPS or localhost and keep the Node server running. The gallery
 Settings panel explains browser installation and exposes the native prompt when offered.
 Safari on macOS Sonoma or later uses File → Add to Dock. No offline cache is added.
+
+<a id="gn-130-035"></a>
+
+## 035 · Application, site and storage
+
+Block ID: **GN-130-035**.
+
+`Application`: server of one pages folder; `startServer` returns it as `application`; a page
+reads it as `this.application`. `new Application(pages, options)`: options of 020 without
+`hostname`/`port`/`onError`, plus `code`. Members: `code` (name in the site, `null` with no
+site), `mountPath`, `gramlotServer`, `storage`, `initialize()` (async; collections, runtime
+files), `fetch(request)`, `shutdown()`. `createApplication(pages, options)` = `new` +
+`initialize()`. Subclass: own options in the constructor, the others to `super`;
+`startServer({appClass, …})`.
+
+`Storage`: `addMount({name, protocol: 'local', base_path})` (same name replaces; other
+protocol `TypeError`), `hasMount(name)`, `node('<mount>:<path>')` → `StorageNode` (`path`,
+`exists()`, `readText()`, `readBytes()`, `writeText(text)`, `writeBytes(bytes)`); unknown mount
+`RangeError`; path outside the mount, also through a link, `TypeError`. Page: `this.storage`.
+
+Site: `startSite(applications, {hostname, port, onError})` → `{site, server, url, close()}`.
+Declaration keys: `code`, `pages`, `mount` (`''` root; default the `code`), `appClass`
+(subclass of `Application`); other keys are application options. Same mount twice
+`RangeError`; wrong `appClass` `TypeError`. Longest mount first; a path below no mount 404.
+`site.applications`, `site.applicationOf(path)`, `site.fetch(request)`; `createSite(applications)`
+builds it with no listener.

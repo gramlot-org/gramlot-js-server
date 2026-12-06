@@ -22,6 +22,8 @@ Block ID: **GN-120-005**.
 | `contentSecurityPolicy` | string or null | `null` | Policy sent on HTML pages, composed by `server.contentSecurityPolicy(policy, nonce)`: `{nonce}` replaced by the bootstrap nonce and the library origins added; see section 015 |
 | `ownerForRequest` | `async (request) => owner` | `null`: the cookie `gramlot_owner` | Identity of the request, compared on rpc and close; replaces the cookie |
 | `onError` | `(error) => void` | `console.error` | Receives unexpected errors; the response is 500 |
+| `appClass` | class | `Application` | A subclass of `Application`; its constructor takes the options it adds ([Reference](030-reference.md), section 035) |
+| `code` | string | `null` | The name of the application; a site sets it |
 | `runtimeUrl` | string | `'/assets/gramlot.js'` | `GramlotServer` option: URL of the runtime |
 | `rpcUrl` | string | `'/gramlot/rpc'` | `GramlotServer` option: URL that receives every request envelope |
 | `closeUrl` | string | `'/gramlot/close'` | `GramlotServer` option: URL of the close endpoint |

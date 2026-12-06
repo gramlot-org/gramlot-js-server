@@ -47,12 +47,13 @@ const notModified = (request, {etag, modified}) => {
  * no such file the request goes on). When the server is a GramlotFileServer, they also serve the file of
  * its companionFile (a .css or .js file whose real path is below server.pagesDir: the page modules, whose
  * Logic reaches the browser, the companions and Page.css files placed there). assets maps a URL path (without the prefix) to {file, type}:
- * application files served by GET and HEAD. Order: runtime, themes, assets, companions, pages. A GET of
+ * application files served by GET and HEAD. Order: Markdown runtime, inspector, runtime, themes, assets,
+ * companions, pages. A GET of
  * <path>/index.html opens the page <path>, and /index.html the index, as a static host does (openPage).
  * contentSecurityPolicy is the application's policy, sent on each HTML page as server.contentSecurityPolicy
  * composes it: {nonce} replaced by the bootstrap nonce and the origins of the third-party libraries added
  * (the core option librarySource, 'cdn' or 'local', reaches the server with the other options). Every 405
- * carries an Allow header. The runtime, the Markdown runtime and the files of the core themes are revalidated
+ * carries an Allow header. The runtime, the Markdown runtime, the inspector and the files of the core themes are revalidated
  * files: they answer Cache-Control no-cache with a strong ETag (the SHA-256
  * of the content) and Last-Modified, and 304 with no body when If-None-Match matches the ETag or, without
  * If-None-Match, If-Modified-Since is not older than the file. The ETag of the runtimes is computed at
@@ -98,6 +99,10 @@ export async function createDispatch({pages, server = null, ownerForRequest = nu
     const runtimeValidators = validatorsOf(runtime, (await stat(runtimeAsset())).mtime);
     const markdown = await readFile(runtimeAsset("gramlot-markdown.js"));
     const markdownValidators = validatorsOf(markdown, (await stat(runtimeAsset("gramlot-markdown.js"))).mtime);
+    // The optional inspector of the core: `gramlot.dev.openInspector` loads it.
+    const inspectorFile = fileURLToPath(import.meta.resolve('@gramlot/gramlot/tools/inspector'));
+    const inspector = await readFile(inspectorFile);
+    const inspectorValidators = validatorsOf(inspector, (await stat(inspectorFile)).mtime);
     // The validators of the theme files: filename -> {stamp: mtime and size, validators}.
     const themeValidators = new Map();
     const ownerOf = ownerForRequest ?? (async request => cookieOwner(request));
@@ -141,6 +146,11 @@ export async function createDispatch({pages, server = null, ownerForRequest = nu
         if (path === server.markdownUrl) {
             if (!reading) return refuse("GET, HEAD");
             return revalidated(markdownValidators, () => markdown, COMPANION_TYPES['.js'],
+                {'X-Content-Type-Options': 'nosniff'});
+        }
+        if (path === server.inspectorUrl) {
+            if (!reading) return refuse('GET, HEAD');
+            return revalidated(inspectorValidators, () => inspector, COMPANION_TYPES['.js'],
                 {'X-Content-Type-Options': 'nosniff'});
         }
         if (path === server.runtimeUrl) {

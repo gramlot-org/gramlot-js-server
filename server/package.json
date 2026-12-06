@@ -14,8 +14,8 @@
     "gramlot": "./src/cli.mjs"
   },
   "scripts": {
-    "test": "node --test test/server.test.mjs test/quickstart.test.mjs test/gallery.test.mjs test/collection-resources.test.mjs test/visual-editor.test.mjs",
-    "test:coverage": "mkdir -p coverage && node --test --experimental-test-coverage --test-coverage-include='src/**' --test-reporter=lcov --test-reporter-destination=coverage/lcov.info --test-reporter=spec --test-reporter-destination=stdout test/server.test.mjs test/quickstart.test.mjs test/gallery.test.mjs test/collection-resources.test.mjs test/visual-editor.test.mjs"
+    "test": "node --test test/server.test.mjs test/quickstart.test.mjs test/gallery.test.mjs test/collection-resources.test.mjs test/visual-editor.test.mjs test/storage.test.mjs test/site.test.mjs",
+    "test:coverage": "mkdir -p coverage && node --test --experimental-test-coverage --test-coverage-include='src/**' --test-reporter=lcov --test-reporter-destination=coverage/lcov.info --test-reporter=spec --test-reporter-destination=stdout test/server.test.mjs test/quickstart.test.mjs test/gallery.test.mjs test/collection-resources.test.mjs test/visual-editor.test.mjs test/storage.test.mjs test/site.test.mjs"
   },
   "engines": {
     "node": ">=22"
@@ -35,7 +35,8 @@
   },
   "exports": {
     "./node": "./src/node.mjs",
-    "./bun": "./src/bun.mjs"
+    "./bun": "./src/bun.mjs",
+    "./storage": "./src/storage.mjs"
   },
   "files": [
     "src",

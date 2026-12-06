@@ -20,7 +20,7 @@ Document ID: **GN-010**. Adapter between the core `GramlotServer` and HTTP, publ
 Block ID: **GN-010-005**.
 
 `@gramlot/gramlot-js-server` exports `/node` (Node) and `/bun` (Bun), declared in
-`server/package.json`. Each exports `startServer({pages, hostname, port, …})`.
+`server/package.json`. Each exports `startServer({pages, hostname, port, …})` and `startSite(applications, {hostname, port})`. `src/application.mjs` has `Application` and `Site`; `src/storage.mjs` has `Storage`.
 `pages` is the installed application's trusted JS pages directory; `port: 0` selects
 an available port. The result exposes `url`, `gramlotServer`, `server` and asynchronous
 `close()`, which clears the page registrations and closes sockets.
