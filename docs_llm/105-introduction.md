@@ -27,7 +27,7 @@ JavaScript pages behind a server use `@gramlot/gramlot-js-server`
 
 Block ID: **GS-105-010**.
 
-Build: the page module is imported (as `GramlotFileServer`) for `Page.css` and `Logic`;
+Build: the page module is imported (as `GramlotFileServer`) for `Page.css` and `Page.js_auto_requires`;
 `main` does not run; the page is bundled for the Worker, its logic for the window.
 Run: `mount` creates the Worker and sends `{id, open: true}`; `GramlotWorkerServer` returns the page ID, the title, `capabilities: []`,
 the `nameSyntax`, the stylesheet URLs (none in the single file) and the logic URL, if the page has logic; `PageBootstrap`
@@ -39,5 +39,6 @@ writes the CSS links, imports the logic, registers `Logic`, creates
 protocol (`source` for Source, `data` for endpoints). Declare Source fragments with `Page.registerSource` and mount them with `remote`;
 use `dataRpc` for endpoint values and `dataRemote` for lazy Data. See [Calling the server](https://github.com/gramlot-org/gramlot/blob/main/docs/public/098-server-calls.md#gc-095-100)
 and [Remote content and lazy Data](https://github.com/gramlot-org/gramlot/blob/main/docs/public/099-remote-content.md#gc-095-105).
-Logic: `Logic` of the page module, else `<page>_aux.js`, else none; window only; imports
+Logic: `Logic` of the automatic JavaScript file (`Page.js_auto_requires`, default `<page>_aux.js`), else none;
+a `Logic` export of the page module is ignored; window only; imports
 `@gramlot/gramlot/page` from the core of the window ([Configuration](120-configuration.md)).

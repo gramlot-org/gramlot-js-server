@@ -18,7 +18,7 @@ Block ID: **GS-120-005**.
 `.html`/`.htm` (`Output must be an HTML file`), parents created, temporary file
 renamed, so a failed build keeps the existing output. Returns `{output, bytes,
 sha256}`. Title: the file name until start, then `Page.title`. Imports the module
-for `Page.css` and `Logic`; stylesheets written into the file. Command:
+for `Page.css` and `Page.js_auto_requires`; stylesheets written into the file. Command:
 `build PAGE.js -o OUTPUT.html` (`Built <output>: <bytes> bytes, sha256 <hash>`);
 `build FOLDER -o OUTPUT` (`Built <output>: <n> pages (<routes>)`); `gallery OUTPUT
 [--catalog CATALOG.json PAGES]...` ([Reference](130-reference.md)); `-h` usage;

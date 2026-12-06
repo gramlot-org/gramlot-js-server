@@ -37,13 +37,13 @@ async function start(project, runtime) {
 
 const runtimes = ['node', ...(spawnSync('bun', ['--version']).error ? [] : ['bun'])];
 
-test('page: pages/index.js with Page and Logic, the scripts, built to one file and served without node_modules', async t => {
+test('page: pages/index.js with Page, pages/index_aux.js with Logic, the scripts, built to one file and served without node_modules', async t => {
     const folder = await workspace(t);
     const result = create(folder, ['page', 'My Form']);
     assert.equal(result.status, 0, result.stderr);
     const project = join(folder, 'My Form');
     assert.deepEqual((await readdir(project)).sort(), ['.gitignore', 'README.md', 'package.json', 'pages', 'serve.mjs']);
-    assert.deepEqual((await readdir(join(project, 'pages'))).sort(), ['index.css', 'index.js']);
+    assert.deepEqual((await readdir(join(project, 'pages'))).sort(), ['index.css', 'index.js', 'index_aux.js']);
     const manifest = JSON.parse(await readFile(join(project, 'package.json'), 'utf8'));
     assert.equal(manifest.name, 'my-form');
     assert.deepEqual(manifest.scripts, {build: 'gramlot-serverless build pages/index.js -o index.html',
@@ -52,13 +52,15 @@ test('page: pages/index.js with Page and Logic, the scripts, built to one file a
         '@gramlot/gramlot-js-server': `>=${version}`, '@gramlot/gramlot-serverless': `>=${version}`});
     const page = await import(join(project, 'pages/index.js'));
     assert.equal(typeof page.Page, 'function');
-    assert.equal(page.Logic.prototype.summary({name: 'Ada', email: 'ada@example.org'}), 'Ada <ada@example.org>');
+    assert.ok(!('Logic' in page));
+    const {Logic} = await import(join(project, 'pages/index_aux.js'));
+    assert.equal(Logic.prototype.summary({name: 'Ada', email: 'ada@example.org'}), 'Ada <ada@example.org>');
     assert.match(await readFile(join(project, 'README.md'), 'utf8'), /^# my-form/);
 
     const build = spawnSync('npm', ['run', 'build'], {cwd: project, encoding: 'utf8'});
     assert.equal(build.status, 0, build.stderr);
     const html = await readFile(join(project, 'index.html'), 'utf8');
-    assert.match(html, /"\/index\.js":/);
+    assert.match(html, /"\/index_aux\.js":/);
     assert.match(html, /--gramlot-brand-blue/);
     assert.match(html, /#buttons \{/);
     // npm install writes node_modules in the project: a module there that Node.js cannot import
@@ -72,7 +74,7 @@ test('page: pages/index.js with Page and Logic, the scripts, built to one file a
             assert.match(opened, /<title>Registration<\/title>/, runtime);
             assert.match(opened, /"\/index\.css"/);
             assert.equal((await fetch(app.url + 'themes/gramlot-base/theme.css')).status, 200, runtime);
-            assert.equal((await fetch(app.url + 'index.js')).status, 200, runtime);
+            assert.equal((await fetch(app.url + 'index_aux.js')).status, 200, runtime);
         } finally { await app.stop(); }
     }
 });
@@ -82,7 +84,7 @@ test('site: pages/ with a menu and a second page, built to dist/ twice and serve
     const result = create(folder, ['site', 'club']);
     assert.equal(result.status, 0, result.stderr);
     const project = join(folder, 'club');
-    assert.deepEqual((await readdir(join(project, 'pages'))).sort(), ['index.js', 'registration.js', 'site.css']);
+    assert.deepEqual((await readdir(join(project, 'pages'))).sort(), ['index.js', 'registration.js', 'registration_aux.js', 'site.css']);
     assert.equal(JSON.parse(await readFile(join(project, 'package.json'), 'utf8')).scripts.build, 'gramlot-serverless build pages -o dist');
     for (let run = 0; run < 2; run++) {
         const build = spawnSync('npm', ['run', 'build'], {cwd: project, encoding: 'utf8'});

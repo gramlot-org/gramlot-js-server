@@ -67,10 +67,10 @@ Block ID: **GN-125-015**.
   folder.
 - **Never served.** READMEs, files of other extensions, files reached through a
   symlink or `..` outside the folder: all answer 404.
-- **Page modules are public.** Every `.js` and `.css` file of the pages folder can
-  be requested by the browser, which imports the page module for its `Logic`.
-  Keys, queries and data access stay in modules outside the pages folder, which
-  the page modules do not import.
+- **Page modules are public.** The adapter answers a GET of every `.js` and `.css`
+  file below the pages folder, the page modules included. The browser imports only
+  the logic module `foo_aux.js`. Keys, queries and data access stay in modules
+  outside the pages folder; a page module can import them on the server.
 - **Content Security Policy.** Choose the strict profile when every page uses
   named logic; the permissive profile when a page still has inline code
   ([Configuration](020-configuration.md)).

@@ -28,14 +28,14 @@ opens the page `/orders` and `/index.html` the page `/`. Path segments contain
 letters, digits, `_` and `-`; any other character answers 404. A path whose real location leaves the
 pages folder answers 404. A page module exports a class `Page` that extends the
 core's `Page`; `static title` is the document title (default `Gramlot`). The
-module may also export a class `Logic`, the page logic (section 015); a page
+page logic, the class `Logic`, is in a separate file (section 015); a page
 without named logic needs no `Logic`.
 
 Beside the page file, files that share its name:
 
 - `orders.css`: the page stylesheet, loaded after the `Page.css` URLs;
-- `orders_aux.js`: a separate logic module exporting `Logic`, for a page module
-  that does not export it;
+- `orders_aux.js`: the logic module, the automatic JavaScript file of the page,
+  exporting `Logic`;
 - `orders.md`: the README, never served.
 
 The `_aux` suffix is reserved: `orders_aux.js` is never a page and no page is
@@ -81,10 +81,16 @@ with `static css_theme = false`. The adapter passes the option `cssTheme` of
 
 Block ID: **GN-115-015**.
 
-On this host a page has at most one logic module: the `Logic` export of the page
-module `orders.js`, else `orders_aux.js`; both at once raise an error when the
-page opens. A page with neither has no logic methods. Its methods form the root
-group: `func: 'add'`. `static js_requires` and
+On this host a page has at most one logic module: the automatic JavaScript file
+of the page. `Page.js_auto_requires` names it. The default is `'{page}_aux'`:
+the file `orders_aux.js` beside `orders.js`, where `{page}` is the name of the page
+file without extension. The file exports `Logic`. A `Logic` export of the page
+module `orders.js` is not the page logic and is ignored. A page with no
+`orders_aux.js` has no logic methods. The methods of `Logic` form the root
+group: `func: 'add'`. `static js_auto_requires = ''` loads no automatic file. A
+value that is not a string raises `InvalidResourceName`
+(`Page.js_auto_requires must be a string`); a value with two names raises
+`InvalidResourceName` (`Page.js_auto_requires names one file`). `static js_requires` and
 `static css_requires` need a `GramlotServer` with a resource system; on `GramlotFileServer` a name in
 either field raises `InvalidResourceName` when the page opens. The resource
 system comes with genro-kajenn, part of Genro, the framework that succeeds GenroPy.
@@ -98,8 +104,8 @@ export class Logic {
 
 The browser imports the logic module, so it is public and its imports resolve in
 the browser: `@gramlot/gramlot/page` resolves to the runtime through the import map
-of the bootstrap. A page module with server-only imports keeps its logic in
-`orders_aux.js`.
+of the bootstrap. The browser does not import the page module, so the page module
+can have server-only imports.
 
 A `Logic` class with an explicit constructor, a method named `page`, or a missing
 method name is an error reported by the bootstrap. A misspelt export (`logic`) is
@@ -132,12 +138,12 @@ Block ID: **GN-115-025**.
 
 The companion rule of the adapters: `GET` and `HEAD` serve a `.css` or `.js`
 file whose real path is below the pages folder, with `Content-Type` `text/css`
-or `text/javascript`: the page modules, whose `Logic` the browser imports, the
-`_aux.js` modules and the stylesheets. Everything else answers 404: READMEs, any
+or `text/javascript`: the page modules, the `_aux.js` logic modules, which the
+browser imports, and the stylesheets. Everything else answers 404: READMEs, any
 other extension, a symlink that leaves the folder, an encoded `..`. Any other
 method on a companion answers 405 with `Allow: GET, HEAD`. A path that does not
-decode answers 400. Every `.js` file of the pages folder is public, as the page
-logic is.
+decode answers 400. Every `.js` file of the pages folder is public, the page
+modules included: keep secrets out of them.
 
 The adapter also serves, with `GET` and `HEAD`, the runtime at
 `/assets/gramlot.js` and every file of the core themes under `/themes/`, both from

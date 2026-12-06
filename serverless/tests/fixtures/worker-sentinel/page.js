@@ -8,10 +8,3 @@ export class Page extends BasePage {
         root.dataSetter({destination_path: 'base', value: 'ok'});
     }
 }
-
-export class Logic {
-    prepara(kwargs) {
-        globalThis.gramlotSentinel = (globalThis.gramlotSentinel ?? 0) + 1;
-        return `${kwargs.base}: ${kwargs._reason}`;
-    }
-}

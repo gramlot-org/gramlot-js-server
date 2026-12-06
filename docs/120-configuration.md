@@ -23,8 +23,8 @@ Block ID: **GS-120-005**.
 
 It returns `{output, bytes, sha256}`: the absolute path, the size and the SHA-256
 of the file. The document title is the page file name until the page starts, then
-`Page.title`. `build` imports the page module to read `Page.css` and the `Logic`
-export, and writes the stylesheets into the file
+`Page.title`. `build` imports the page module to read `Page.css` and
+`Page.js_auto_requires`, and writes the stylesheets into the file
 ([Writing pages for this host](115-writing-pages.md)).
 
 The command (`serverless/src/cli.js`) has three forms:

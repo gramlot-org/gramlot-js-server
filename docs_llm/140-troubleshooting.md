@@ -16,9 +16,9 @@ Block ID: **GS-140-005**.
 - `Page modules must export a subclass of Page`: no `Page` export, or a second core
   copy (page imports a retired package name, `@genro/gramlot` or `@gramlot/native-html`, or two
   installations linked) → import `@gramlot/gramlot/page`, one installation.
-- `Standalone module not provided: /<name>.js`: custom `mount` without
+- `Standalone module not provided: /<name>_aux.js`: custom `mount` without
   `modules` → pass the logic module URL.
-- `/<name>.js: import failed: <reason>`: the logic module throws or its `Logic` export
+- `/<name>_aux.js: import failed: <reason>`: the logic module throws or its `Logic` export
   is not a valid class → fix it.
 - `Standalone Page.css must be an array of strings` → `static css = ['/x.css']`.
 - `Standalone CSS with assetRoot must be root-relative without traversal`,
@@ -68,8 +68,9 @@ Block ID: **GS-140-020**.
 `Standalone pages must be JavaScript (.js or .mjs)` (Python → gramlot-py-server);
 `A *_aux file is a page companion, not a page` (pass `<name>.js`); `The module
 exports no class Page` (export `Page`; shared modules in a subfolder); `Page file
-<name>: a page name starts with a lowercase letter, …` (rename); `Two logic modules
-for one page` (keep one); `One file cannot include the stylesheet …`, `Page.css … is
+<name>: a page name starts with a lowercase letter, …` (rename); the page file exports
+`Logic` but there is no `<name>_aux.js` (the page has no logic; move `Logic` to `<name>_aux.js`);
+`Page.js_auto_requires must be a string`, `… names one file` (one name, or `''`); `One file cannot include the stylesheet …`, `Page.css … is
 not a file in the folder of the page` (local file or `/themes/…`; remote → directory);
 `Output must be an HTML file`; esbuild `Could not resolve "node:…"` (browser imports
 only; output untouched); `Output directory already exists and is not a previous

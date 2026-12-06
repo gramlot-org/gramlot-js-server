@@ -18,15 +18,15 @@ Block ID: **GS-020-005**.
 
 `npm test` checks output, that `main` does not run at build time, rejected
 Python/Node-only inputs, CLI use and preservation of existing output on failure.
-`npm test` also checks the page logic (the `Logic` export or the companion, bundled
+`npm test` also checks the page logic (the companion `foo_aux.js` named by `Page.js_auto_requires`, bundled
 for the window, absent from the Worker bundle), the esbuild metafile of the GramlotWorkerServer bundle (no `binding/inline.js`), the
 CSP hash of the final script bytes, and the `PageBootstrap` subclass that releases
 the Worker without a close beacon.
 `scripts/verify_export_browser.mjs` opens an actual exported artifact from file,
 blocks HTTP(S), and checks main, Source mutations, optional remote Source and dispose.
 `scripts/verify_worker_sentinel_browser.mjs PLAYWRIGHT [ENGINE]` builds the core page
-`avvio` (`js/tests/fixtures/logic/avvio.js` of the linked core checkout, `Page` and
-`Logic` in one module) as one file and opens it under its CSP. The `_init` formula runs the
+`avvio` (`js/tests/fixtures/logic/avvio.js` of the linked core checkout, `Page`, with
+its `Logic` in `page_aux.js`) as one file and opens it under its CSP. The `_init` formula runs the
 named logic in the window; `globalThis.gramlotSentinel` stays 0 in the Worker. A copy
 with one byte added to the runtime script is blocked by the CSP. The fixture is not
 part of the published package, so this check needs a linked core checkout.

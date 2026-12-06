@@ -96,15 +96,15 @@ Block ID: **GN-140-025**.
 - **`requires need a GramlotServer with a resource system`.** The page declares
   `js_requires` or `css_requires`; `GramlotFileServer` has no resource system. Use the
   page's `Logic`.
-- **`Two logic modules for one page`.** The page module exports `Logic` and an
-  `_aux.js` beside it exports another: keep one.
+- **The page file exports `Logic` but there is no `foo_aux.js`.** The page has no
+  logic: a `Logic` export of the page file is ignored. Move `Logic` to `foo_aux.js`.
 - **`named logic '…' not found`.** A `func` names a method that the page logic does
-  not have: the page module exports no `Logic`, the export is misspelt (`logic`) or
+  not have: there is no `foo_aux.js`, its export is misspelt (`logic`) or
   the method has another name.
-- **The browser cannot import the page module** (`Failed to resolve module
-  specifier`). The page module imports a package that exists only on the server:
-  move that import to a module the page module does not import, or keep the logic
-  in `_aux.js`. `@gramlot/gramlot/page` resolves through the import map.
+- **The browser cannot import the logic module** (`Failed to resolve module
+  specifier`). The `_aux.js` file imports a package that exists only on the server:
+  move that import to the page module, which the browser does not import.
+  `@gramlot/gramlot/page` resolves through the import map.
 - **`The gallery needs @gramlot/gramlot-examples`.** `gramlot … gallery` without
   the examples package: `npm install @gramlot/gramlot-examples`.
 - **Payload too large (413).** The adapter sets no limit: the proxy in front

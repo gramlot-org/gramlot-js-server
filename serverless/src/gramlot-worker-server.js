@@ -2,8 +2,8 @@ import {fromTytx} from '@genrojs/tytx';
 import {GramlotServer, PageNotFound} from '@gramlot/gramlot/gramlot-server';
 
 /** One JS Page served inside a dedicated Worker; execution belongs to GramlotServer.
- * logic is the URL that names the page logic module (the page module foo.js or the
- * companion foo_aux.js), or null. The Worker only returns it: the window maps it to the
+ * logic is the URL that names the page logic module (the automatic JavaScript file of the
+ * page, foo_aux.js for Page), or null. The Worker only returns it: the window maps it to the
  * module and imports it there. stylesheet is the URL of the same-name stylesheet foo.css,
  * or null; with inlineCss the document already holds every stylesheet, the theme included,
  * and no CSS URL is returned. Otherwise the CSS is the theme of the page (themeCss), Page.css

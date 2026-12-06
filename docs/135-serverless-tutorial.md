@@ -23,8 +23,8 @@ Block ID: **GS-135-005**.
   need nothing else: no Node, no server, no account.
 
 Mario writes the pages in JavaScript. Each page is one module with a class `Page`,
-which builds the page, and, when the page has methods to call while it runs, a
-class `Logic`.
+which builds the page. When the page has methods to call while it runs, a second
+file beside it, with the same name and the suffix `_aux`, holds a class `Logic`.
 
 <a id="gs-135-010"></a>
 
@@ -45,8 +45,9 @@ fetches the core and the two packages. Without the word `page` the command asks
 ```text
 iscrizione/
 ├── pages/
-│   ├── index.js   the page: Page and Logic
-│   └── index.css  its stylesheet
+│   ├── index.js      the page: Page
+│   ├── index_aux.js  its Logic
+│   └── index.css     its stylesheet
 ├── serve.mjs      the same page with a server (section 035)
 ├── package.json   npm run build, npm start, npm run start:bun
 ├── README.md
@@ -66,8 +67,8 @@ form.dataFormula({result_path: '.summary', func: 'summary', name: '^.name', emai
 ```
 
 `value: '^.name'` binds the field to `modulo.name` in both directions. The formula
-computes `modulo.summary` with the method `summary` of `Logic` each time the name
-or the email changes:
+computes `modulo.summary` with the method `summary` of `Logic`, in
+`pages/index_aux.js`, each time the name or the email changes:
 
 ```javascript
 export class Logic {
@@ -185,6 +186,7 @@ club/
 ├── pages/
 │   ├── index.js          the first page, with the menu
 │   ├── registration.js   the form
+│   ├── registration_aux.js   its Logic
 │   └── site.css
 ├── serve.mjs
 └── package.json          npm run build: gramlot-serverless build pages -o dist

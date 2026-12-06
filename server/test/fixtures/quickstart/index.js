@@ -12,7 +12,3 @@ export class Page extends BasePage {
         pane.dataSetter({destination_path: '.name', value: 'Ada'});
     }
 }
-
-export class Logic {
-    greeting(kwargs) { return 'Hello, ' + kwargs.name; }
-}

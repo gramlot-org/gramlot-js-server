@@ -75,11 +75,13 @@ The repository is an npm workspace with three packages:
 - The single-file profile writes its CSP as `<meta>` (script hash, `blob:`,
   `'unsafe-eval'`, `connect-src *`, styles inline only, no `'unsafe-inline'` for
   scripts); the directory profile writes no CSP.
-- The page logic is the `Logic` export of the page module, else `<name>_aux.js`;
-  both are an error, neither means a page without logic methods. It is bundled for the window and takes
+- The page logic is the `Logic` export of the automatic JavaScript file of the page.
+  `Page.js_auto_requires` names it: `<name>_aux.js` beside `<name>.js` for `Page`. A `Logic`
+  export of the page file is not the page logic. A page with no such file has no logic
+  methods. The logic is bundled for the window and takes
   `@gramlot/gramlot/page` from the window runtime (`GramlotStandalone`). A `*_aux`
   file is never a page. The build imports the page module (as `GramlotFileServer`) to read
-  `Page.css` and `Logic`; `main` runs only in the Worker.
+  `Page.css` and `Page.js_auto_requires`; `main` runs only in the Worker.
 - The README quick start is `serverless/examples/quickstart/`, run by
   `serverless/tests/quickstart.test.js` and
   `serverless/scripts/verify_quickstart_browser.mjs`: change them together.

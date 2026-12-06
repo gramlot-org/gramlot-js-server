@@ -12,6 +12,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const page = join(root, 'tests/fixtures/companion/page.js');
 const pageModule = join(root, 'tests/fixtures/page-module/page.js');
 const typedLiterals = join(root, 'tests/fixtures/typed-literals/page.js');
+const aux = page => page.replace(/\.js$/, '_aux.js');
 const options = {bundle: true, platform: 'browser', format: 'iife', write: false};
 
 async function folder(t) {
@@ -34,12 +35,11 @@ test('the Worker bundle names the companion but never contains it', async () => 
     assert.equal(await logicModule(hello, await loadPage(hello)), null);
 });
 
-test('the Logic export of the page module is the logic; its bundle takes the core of the window', async () => {
+test('the file foo_aux.js of the page is the logic; its bundle has no copy of the core', async () => {
     const logic = await logicModule(pageModule, await loadPage(pageModule));
-    assert.deepEqual(logic, {file: pageModule, url: '/page.js'});
+    assert.deepEqual(logic, {file: aux(pageModule), url: '/page_aux.js'});
     const module = await logicBundle(logic, options);
     assert.match(module, /gramlotModuleSentinel/);
-    assert.match(module, /globalThis\.GramlotStandalone/);
     assert.match(module, /export \{\s*Logic\s*\}/);
     // No second core: the Source builder of the core is not in the module.
     assert.doesNotMatch(module, /class GramlotBuilder/);
@@ -57,7 +57,7 @@ test('the window core module exports every name of the core page entry, so a Log
     const [{exports}] = Object.values(metafile.outputs);
     assert.deepEqual(pageNames.filter(name => !exports.includes(name)), []);
     const logic = await logicModule(typedLiterals, await loadPage(typedLiterals));
-    assert.deepEqual(logic, {file: typedLiterals, url: '/page.js'});
+    assert.deepEqual(logic, {file: aux(typedLiterals), url: '/page_aux.js'});
     const module = await logicBundle(logic, options);
     assert.match(module, /globalThis\.GramlotStandalone/);
     assert.doesNotMatch(module, /class GramlotBuilder/);
@@ -76,19 +76,34 @@ test('Logic imports the page layout collection without bundling a second copy', 
 test('a Logic with typed literals runs against the core of the window', async t => {
     globalThis.GramlotStandalone = await import('../src/standalone.js');
     t.after(() => { delete globalThis.GramlotStandalone; });
-    const module = await logicBundle({file: typedLiterals, url: '/page.js'}, options);
+    const module = await logicBundle({file: aux(typedLiterals), url: '/page_aux.js'}, options);
     const {Logic} = await import(`data:text/javascript,${encodeURIComponent(module)}`);
     assert.equal(new Logic().sum(), '0.3');
 });
 
-test('a Logic export and a companion for one page are an error; a module without Page is refused', async t => {
+test('Page.js_auto_requires names the logic module; a Logic of the page file is not the logic; a module without Page is refused', async t => {
     const path = await folder(t);
-    const both = join(path, 'both.js');
-    await writeFile(both, `import {Page as BasePage} from '@gramlot/gramlot/page';
-export class Page extends BasePage { main(root) { root.h1('Both'); } }
+    const write = async (name, fields = '') => {
+        const file = join(path, `${name}.js`);
+        await writeFile(file, `import {Page as BasePage} from '@gramlot/gramlot/page';
+export class Page extends BasePage { ${fields} main(root) { root.h1('Both'); } }
 export class Logic {}`);
+        return file;
+    };
+    const both = await write('both');
+    assert.equal(await logicModule(both, await loadPage(both)), null);
     await writeFile(join(path, 'both_aux.js'), 'export class Logic {}');
-    await assert.rejects(async () => logicModule(both, await loadPage(both)), /Two logic modules for one page/);
+    assert.deepEqual(await logicModule(both, await loadPage(both)), {file: join(path, 'both_aux.js'), url: '/both_aux.js'});
+    await writeFile(join(path, 'none_aux.js'), 'export class Logic {}');
+    const none = await write('none', "static js_auto_requires = '';");
+    assert.equal(await logicModule(none, await loadPage(none)), null);
+    await writeFile(join(path, 'named_browser.js'), 'export class Logic {}');
+    const named = await write('named', "static js_auto_requires = '{page}_browser';");
+    assert.deepEqual(await logicModule(named, await loadPage(named)), {file: join(path, 'named_browser.js'), url: '/named_browser.js'});
+    const two = await write('two', "static js_auto_requires = '{page}_aux,{page}';");
+    await assert.rejects(async () => logicModule(two, await loadPage(two)), {name: 'InvalidResourceName', message: 'Page.js_auto_requires names one file'});
+    const list = await write('list', "static js_auto_requires = ['{page}_aux'];");
+    await assert.rejects(async () => logicModule(list, await loadPage(list)), {name: 'InvalidResourceName', message: 'Page.js_auto_requires must be a string'});
     const helper = join(path, 'helper.js');
     await writeFile(helper, 'export const value = 1;');
     await assert.rejects(loadPage(helper), /The module exports no class Page: .*helper\.js/);

@@ -31,13 +31,14 @@ Block ID: **GS-005-010**.
 
 One JS Page, one classic bundled Worker and one browser runtime, written as one
 HTML file or as one folder of a static directory. The build imports the page
-module, as the core `GramlotFileServer` does, to read `Page.css` and the `Logic` export;
+module, as the core `GramlotFileServer` does, to read `Page.css` and `Page.js_auto_requires`;
 `main` does not run at build time, module-level code does. At runtime mount opens
 the page, prepares Gramlot, calls main and renders the returned typed Source.
 Marked Source methods use that same `GramlotWorkerServer` through messages, without HTTP.
 
-The page logic is the `Logic` export of the page module `foo.js`, else the
-companion `foo_aux.js` beside it; both are an error. The logic is bundled
+The page logic is the `Logic` export of the automatic JavaScript file of the page,
+which `Page.js_auto_requires` names: by default `foo_aux.js` beside the page file
+`foo.js`. A `Logic` export of `foo.js` is not the page logic. The logic is bundled
 separately as an ES module for the window; it takes `@gramlot/gramlot/page` from
 the window runtime (`GramlotStandalone`). The Worker returns only the URL that
 names it (`GramlotWorkerServer` option `logic`) in the `open` resources, with group null.

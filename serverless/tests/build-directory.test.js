@@ -134,11 +134,11 @@ test('a companion beside the page reaches the window bootstrap; a *_aux page is 
         output: join(folder, 'aux')}), /page companion, not a page/);
 });
 
-test('the page module logic, foo.css and a core theme reach the directory', async t => {
+test('the logic of foo_aux.js, foo.css and a core theme reach the directory', async t => {
     const {output} = await fixture(t);
     await buildDirectory({pages: {index: join(root, 'tests/fixtures/page-module/page.js')}, output});
     const bootstrap = await readFile(join(output, 'assets/workers/index.js'), 'utf8');
-    assert.ok(bootstrap.includes('"/page.js":'));
+    assert.ok(bootstrap.includes('"/page_aux.js":'));
     assert.match(bootstrap, /gramlotModuleSentinel/);
     assert.ok(bootstrap.includes('\\"stylesheet\\": \\"/assets/styles/index.css\\"'));
     assert.equal(await readFile(join(output, 'assets/styles/index.css'), 'utf8'), '#pronto { font-weight: 700; }\n');

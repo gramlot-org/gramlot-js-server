@@ -29,7 +29,7 @@ Browser checks of the exporter, from `serverless/`:
 
 ```sh
 node scripts/verify_quickstart_browser.mjs ../node_modules/playwright/index.mjs    # README quick start, file and directory
-node scripts/verify_page_module_browser.mjs ../node_modules/playwright/index.mjs   # Page and Logic in one module, stylesheets
+node scripts/verify_page_module_browser.mjs ../node_modules/playwright/index.mjs   # Page with its Logic in page_aux.js, stylesheets
 node scripts/verify_gallery_browser.mjs ../node_modules/playwright/index.mjs       # gramlot-serverless gallery from disk
 node scripts/verify_export_browser.mjs <built.html> ../node_modules/playwright/index.mjs - '<h1 text>' [method]
 node scripts/verify_worker_sentinel_browser.mjs ../node_modules/playwright/index.mjs   # linked core only

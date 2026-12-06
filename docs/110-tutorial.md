@@ -30,13 +30,16 @@ npm install
 cd serverless
 ```
 
-A page is one JavaScript module that exports `Page` and, when the page has named
-logic, `Logic`. The tutorial uses `serverless/examples/quickstart/`:
+A page is one JavaScript module that exports `Page`. When the page has named
+logic, the file `<page>_aux.js` beside it exports `Logic`. The tutorial uses
+`serverless/examples/quickstart/`:
 
 ```text
 examples/quickstart/
-├── page.js          the Page and its Logic
+├── page.js          the Page
+├── page_aux.js      its Logic
 ├── styled.js        the same page with a stylesheet
+├── styled_aux.js    the Logic of page_aux.js again
 ├── theme.css        the stylesheet
 └── export.mjs       the directory export script
 ```
@@ -49,7 +52,7 @@ Block ID: **GS-110-010**.
 
 `page.js` is the example of [The Gramlot family](https://gramlot.readthedocs.io/en/latest/docs/public/055-family.html)
 in JavaScript. Data-elements take one object; the greeting is a method of the
-class `Logic` exported by the same module:
+class `Logic` exported by `page_aux.js`:
 
 ```javascript
 import {Page as BasePage} from '@gramlot/gramlot/page';
@@ -66,7 +69,10 @@ export class Page extends BasePage {
         pane.dataSetter({destination_path: '.name', value: 'Ada'});
     }
 }
+```
 
+```javascript
+// page_aux.js
 export class Logic {
     greeting(kwargs) { return `Hello, ${kwargs.name}`; }
 }
@@ -84,10 +90,10 @@ Block ID: **GS-110-015**.
 
 `func: 'greeting'` in the page names the method `greeting` of `Logic`; a formula
 method receives the resolved parameters and returns the value. `main` runs in the
-Worker; `Logic` runs in the window. The exporter takes the `Logic` export of the
-page module; a module `page_aux.js` beside `page.js` that exports `Logic` is also
-admitted, and both at once are an error. A page without named logic needs no
-`Logic`. For a short computation, inline code in
+Worker; `Logic` runs in the window. The exporter takes `Logic` from the automatic
+JavaScript file of the page, which `Page.js_auto_requires` names: by default
+`page_aux.js` beside `page.js`. A `Logic` export of `page.js` is not the page logic.
+A page without named logic needs no `page_aux.js`. For a short computation, inline code in
 the page (`formula: 'a * 2'`) runs as well ([Configuration](120-configuration.md)).
 
 <a id="gs-110-020"></a>
@@ -118,17 +124,21 @@ the command is `npx gramlot-serverless build page.js -o hello.html`.
 
 Block ID: **GS-110-025**.
 
-`styled.js` reuses the page and declares `Page.css` with a root-relative URL; it
-exports the `Logic` of `page.js` again, because the logic is the export of the
-page module:
+`styled.js` reuses the page and declares `Page.css` with a root-relative URL.
+`styled_aux.js` exports the `Logic` of `page_aux.js` again, because the logic of
+`styled.js` is its own automatic JavaScript file:
 
 ```javascript
 // styled.js
 import {Page as Hello} from './page.js';
-export {Logic} from './page.js';
 export class Page extends Hello {
     static css = ['/theme.css'];
 }
+```
+
+```javascript
+// styled_aux.js
+export {Logic} from './page_aux.js';
 ```
 
 **One file.** `node src/cli.js build examples/quickstart/styled.js -o build/styled.html`

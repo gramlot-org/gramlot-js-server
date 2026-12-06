@@ -41,7 +41,7 @@ pages in Python to [gramlot-py-server](https://github.com/gramlot-org/gramlot-py
 Block ID: **GS-105-010**.
 
 At build time the exporter imports the page module, as the core `GramlotFileServer` does,
-to read `Page.css` and its `Logic` export; `main` does not run. It bundles the
+to read `Page.css` and `Page.js_auto_requires`; `main` does not run. It bundles the
 page for the Worker and the page logic for the window. At run time, in the
 browser:
 
@@ -71,8 +71,10 @@ and [Remote content and lazy Data](https://github.com/gramlot-org/gramlot/blob/m
 6. `window.gramlot.dispose()` terminates the Worker; a dedicated Worker also
    ends with its document. Nothing is sent anywhere.
 
-The page logic is the `Logic` export of the page module, else the module
-`<page>_aux.js` beside it; a page with neither has no logic methods. It runs in
+The page logic is in the automatic JavaScript file of the page, which
+`Page.js_auto_requires` names: by default the module `<page>_aux.js` beside the
+page file, which exports `Logic`. A `Logic` export of the page module is not the
+page logic. A page with no `<page>_aux.js` has no logic methods. The logic runs in
 the window only, and imports
 `@gramlot/gramlot/page` from the core of the window: one core instance in the
 window. Inline code of the Source runs in the window as well

@@ -1,8 +1,8 @@
 import {Page as BasePage} from '@gramlot/gramlot/page';
 
-/** A second page, one module: Page builds the page, Logic holds the methods it calls in the
- * browser. The data typed in the form live under the path `modulo` and leave the browser only
- * through the buttons of gramlot.utl.inout. */
+/** A second page: Page builds the page. The file registration_aux.js has Logic, the methods the
+ * page calls in the browser. The data typed in the form live under the path `modulo` and leave the
+ * browser only through the buttons of gramlot.utl.inout. */
 export class Page extends BasePage {
     static title = 'Registration';
     static css = ['/site.css'];
@@ -27,13 +27,5 @@ export class Page extends BasePage {
         buttons.button('Reload a saved file', {id: 'restore', action: "gramlot.utl.inout.restore('modulo')"});
         buttons.button('Download JSON', {id: 'download',
             action: "gramlot.utl.inout.download('modulo', 'registration.json', 'json')"});
-    }
-}
-
-export class Logic {
-    /** A formula method receives the resolved parameters and returns the result. */
-    summary(kwargs) {
-        if (!kwargs.name) return 'Type your name.';
-        return kwargs.email ? `${kwargs.name} <${kwargs.email}>` : `${kwargs.name}, now your email.`;
     }
 }

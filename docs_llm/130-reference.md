@@ -27,7 +27,7 @@ Block ID: **GS-130-010**.
 `build({page, output}) → {output, bytes, sha256}`: imports the module, bundles
 page and logic, HtmlBuilder document with the stylesheets and the policy
 ([GS-120-015](120-configuration.md)); `TypeError`s (extension, `*_aux`, no `Page`,
-stylesheet not inlinable), `Two logic modules for one page`, esbuild errors, `HtmlBuilder changed the runtime script: its CSP hash would not
+stylesheet not inlinable), `Page.js_auto_requires must be a string`, `… names one file`, esbuild errors, `HtmlBuilder changed the runtime script: its CSP hash would not
 match`. `buildDirectory({pages, output, assets}) → {output, routes}`: validates,
 stages, renames over a previous export; `TypeError`s, `… is not a previous
 export`, the two "same Gramlot core installation" errors, esbuild errors.
@@ -80,8 +80,8 @@ declared collection dependency checks still apply before bundling.
 
 Block ID: **GS-130-025**.
 
-`npm test`; `verify_page_module_browser.mjs PLAYWRIGHT [ENGINE]` (Page and
-Logic in one module, theme, stylesheets, and a Logic that imports `Bag` and `createDecimal`
+`npm test`; `verify_page_module_browser.mjs PLAYWRIGHT [ENGINE]` (Page with
+its Logic in `page_aux.js`, theme, stylesheets, and a Logic that imports `Bag` and `createDecimal`
 from `@gramlot/gramlot/page`; file and directory);
 `verify_gallery_browser.mjs PLAYWRIGHT [ENGINE]` (gallery from disk, every example, the `Logic` of the examples that call its methods);
 `verify_quickstart_browser.mjs PLAYWRIGHT [ENGINE] [EXECUTABLE]` (file and

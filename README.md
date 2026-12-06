@@ -22,8 +22,9 @@ current release is 0.5.0, the same version for the three:
 | `@gramlot/gramlot-serverless` | [`serverless/`](serverless/) | the pages open without a server: one HTML file or one static directory |
 | `@gramlot/gramlot-js-server` | [`server/`](server/) | you serve the pages from a Node.js 22 or Bun process |
 
-A page is one JavaScript module that exports `Page`, which builds the page, and,
-when the page has named logic, `Logic`, the methods the page calls in the browser.
+A page is one JavaScript file that exports `Page`, which builds the page. When the
+page has named logic, the file `foo_aux.js` beside the page file `foo.js` exports
+`Logic`, the methods the page calls in the browser.
 The same page runs in both packages. Without a server it runs in a Web Worker of
 the browser; with the server, `main` runs on the server. The server follows the
 public [server protocol](https://gramlot.readthedocs.io/en/latest/docs/public/101-server-protocol.html) of the core. Pages in Python
@@ -66,7 +67,7 @@ npm install @gramlot/gramlot @gramlot/gramlot-js-server
 mkdir pages
 ```
 
-`pages/index.js`, the page served at `/`, with its `Logic`:
+`pages/index.js`, the page served at `/`:
 
 ```js
 import {Page as BasePage} from '@gramlot/gramlot/page';
@@ -83,7 +84,11 @@ export class Page extends BasePage {
         pane.dataSetter({destination_path: '.name', value: 'Ada'});
     }
 }
+```
 
+`pages/index_aux.js`, the logic module of the page, with its `Logic`:
+
+```js
 export class Logic {
     greeting(kwargs) { return 'Hello, ' + kwargs.name; }
 }
@@ -122,7 +127,8 @@ node src/cli.js build examples/quickstart/page.js -o build/hello.html
 ```
 
 The page is [`serverless/examples/quickstart/page.js`](serverless/examples/quickstart/page.js),
-the same module with `Page` and `Logic`. Open `build/hello.html` in the browser:
+the same `Page`, with its `Logic` in
+[`page_aux.js`](serverless/examples/quickstart/page_aux.js). Open `build/hello.html` in the browser:
 the page behaves as above and makes no network request. In a project that
 installs `@gramlot/gramlot-serverless` the command is
 `npx gramlot-serverless build page.js -o hello.html`; a folder of pages is built

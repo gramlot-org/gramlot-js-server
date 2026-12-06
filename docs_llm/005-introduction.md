@@ -37,10 +37,10 @@ Block ID: **GN-105-010**.
 
 1. `GET /orders` → `GramlotFileServer` maps to `orders.js`, registers a page with a TTL.
 2. Bootstrap HTML: root `div`, nonce module script, resources (base theme, `Page.css`,
-   the page module when it exports `Logic`, else `<name>_aux.js`), `rpcUrl`, `closeUrl`,
+   the automatic JavaScript file `<name>_aux.js` of `Page.js_auto_requires`, not the page module), `rpcUrl`, `closeUrl`,
    `capabilities: []`, `nameSyntax`; CSP header when configured; owner cookie `gramlot_owner`.
 3. Runtime from `/assets/gramlot.js` (installed core); the import map resolves
-   `@gramlot/gramlot/page` of the page module to it.
+   `@gramlot/gramlot/page` of the logic module to it.
 4. `POST /gramlot/rpc` with the envelope `{id, pageId, contentType: 'source', name: 'main', params: {}}`
    → `GramlotServer.call` → `main(root)` → `{id, contentType, value}`, `value` the Source as TYTX JSON.
 5. Runtime renders the DOM, installs Data declarations, starts bindings.

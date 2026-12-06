@@ -29,7 +29,7 @@ Block ID: **GS-115-005**.
   Worker with esbuild: a Node-only import (`node:fs`, …) fails the build, and the
   existing output is kept.
 - The build imports the page module in Node, as the core `GramlotFileServer` does, to read
-  `Page.css` and the `Logic` export; `main` runs only in the Worker. Module-level
+  `Page.css` and `Page.js_auto_requires`; `main` runs only in the Worker. Module-level
   code of the page runs at build time too.
 
 **A folder of pages.** `gramlot-serverless build pages -o dist` takes every `.js`
@@ -48,20 +48,24 @@ the folder on disk, on a static host and with `@gramlot/gramlot-js-server`.
 
 Block ID: **GS-115-010**.
 
-The page logic is the `Logic` export of the page module; else the module
-`<name>_aux.js` beside `<name>.js`, which exports `Logic`; a page with neither has
-no logic methods. A page with both is an error at build: `Two logic modules for one
-page`. The methods of `Logic` are the
+The page logic is in the automatic JavaScript file of the page, which
+`Page.js_auto_requires` names. The default is `'{page}_aux'`: the module
+`<name>_aux.js` beside `<name>.js`, which exports `Logic`. A `Logic` export of the
+page module is not the page logic and is ignored. A page with no `<name>_aux.js`
+has no logic methods. `static js_auto_requires = ''` loads no automatic file. A
+value that is not a string fails the build with `InvalidResourceName`
+(`Page.js_auto_requires must be a string`); a value with two names fails with
+`Page.js_auto_requires names one file`. The methods of `Logic` are the
 root logic group of the page: `func: 'greeting'` names `Logic.prototype.greeting`.
 A formula method is called as `method(kwargs)` and returns the value; a controller
 method as `method(node, kwargs)`.
 
-- The exporter bundles the `Logic` export as one ES module for the window. Its
+- The exporter bundles the logic module as one ES module for the window. Its
   import of `@gramlot/gramlot/page` resolves to the core of the window
   (`GramlotStandalone`), so the window holds one copy of the core and the module
   stays small.
-- The Worker returns only the URL that names the logic module (`/<name>.js` or
-  `/<name>_aux.js`). The window replaces it with a Blob URL and `PageBootstrap`
+- The Worker returns only the URL that names the logic module
+  (`/<name>_aux.js`). The window replaces it with a Blob URL and `PageBootstrap`
   imports it before the page starts. A failing import stops the start and
   releases the Worker.
 - Inline code (`formula`, `script`, `==`, `action`, `connect_on<event>`,

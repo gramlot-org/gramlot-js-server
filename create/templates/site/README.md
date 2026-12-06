@@ -1,8 +1,8 @@
 # {{name}}
 
 A Gramlot site: each file of `pages/` is a page. `pages/index.js` is the first
-page, with a menu; `pages/registration.js` is the page `registration/`, with
-`Page` and `Logic` in one module. `pages/site.css` is linked by `Page.css`;
+page, with a menu; `pages/registration.js` is the page `registration/`, and
+`pages/registration_aux.js` has its `Logic`. `pages/site.css` is linked by `Page.css`;
 modules shared by the pages go in subfolders of `pages/`.
 
 ```sh

@@ -57,14 +57,15 @@ Block ID: **GN-105-010**.
    `Page.css` URLs, the page stylesheet and, when the page has named logic, the page
    logic module), the URLs `rpcUrl` and `closeUrl`, the `capabilities` of the server
    (none: `[]`) and the `nameSyntax` of method names.
-   The page logic module is the page module itself when it exports `Logic`, else
-   `<name>_aux.js`.
+   The page logic module is the automatic JavaScript file of the page, which
+   `Page.js_auto_requires` names: by default `<name>_aux.js`, which exports `Logic`.
+   The browser does not import the page module.
    When a Content Security Policy is configured, the header carries the nonce. The
    response sets the owner cookie `gramlot_owner`, unless the application gives
    `ownerForRequest`.
 3. **Runtime.** The script imports the Gramlot runtime from `/assets/gramlot.js`,
    served by the adapter from the installed core. An import map of the bootstrap
-   resolves `@gramlot/gramlot/page`, imported by the page module, to the same
+   resolves `@gramlot/gramlot/page`, imported by the logic module, to the same
    runtime.
 4. **Main.** The runtime posts the request envelope
    `{id, pageId, contentType: 'source', name: 'main', params: {}}` to `/gramlot/rpc`.

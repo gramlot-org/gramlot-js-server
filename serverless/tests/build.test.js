@@ -67,7 +67,7 @@ test('the logic module and the stylesheets enter the file; the Worker returns no
     const {output} = await fixture(t);
     await build({page: join(root, 'tests/fixtures/page-module/page.js'), output});
     const html = await readFile(output, 'utf8');
-    assert.ok(html.includes('"/page.js":'));
+    assert.ok(html.includes('"/page_aux.js":'));
     assert.match(html, /"inlineCss": true/);
     const styles = [...html.split('</head>')[0].matchAll(/<style>([\s\S]*?)<\/style>/g)].map(match => match[1]);
     const theme = await readFile(createRequire(import.meta.url).resolve('@gramlot/gramlot/themes/gramlot-base/theme.css'), 'utf8');

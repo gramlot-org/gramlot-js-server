@@ -4,6 +4,7 @@ import {coreAssetPlugin} from './collection-assets.js';
 import {SourceBag} from '@genrojs/builders';
 import {fromTytx} from '@genrojs/tytx';
 import {GramlotServer} from '@gramlot/gramlot/gramlot-server';
+import {InvalidResourceName, parseRequires} from '@gramlot/gramlot/server';
 import * as core from '@gramlot/gramlot';
 import * as corePage from '@gramlot/gramlot/page';
 import {readFile, realpath, stat} from 'node:fs/promises';
@@ -58,16 +59,22 @@ export async function loadPage(page) {
     return module;
 }
 
-/** The page logic with the URL that names it, or null: the Logic export of the page module
- * foo.js, else the companion foo_aux.js beside it. Both at once raise an Error, as GramlotFileServer. */
+/** The page logic with the URL that names it, or null: the automatic JavaScript file of the page, which
+ * Page.js_auto_requires names (foo_aux.js for Page), beside the page file, as GramlotFileServer.resolveResources.
+ * The page file foo.js is the page on the Worker: its Logic export, if any, is not the page logic. */
 export async function logicModule(page, module) {
     const stem = basename(page, extname(page));
-    const aux = join(dirname(page), `${stem}_aux.js`);
-    const found = [];
-    if ('Logic' in module) found.push({file: page, url: `/${basename(page)}`});
-    if (await isFile(aux)) found.push({file: aux, url: `/${basename(aux)}`});
-    if (found.length === 2) throw new Error(`Two logic modules for one page: ${page} and ${aux}`);
-    return found[0] ?? null;
+    const PageClass = module.Page;
+    if (typeof PageClass.js_auto_requires !== 'string') {
+        throw new InvalidResourceName('Page.js_auto_requires must be a string');
+    }
+    const automatic = parseRequires(PageClass.js_auto_requires.replaceAll('{page}', stem));
+    if (automatic.length > 1) throw new InvalidResourceName('Page.js_auto_requires names one file');
+    for (const name of automatic) {
+        const companionJs = join(dirname(page), `${name}.js`);
+        if (await isFile(companionJs)) return {file: companionJs, url: `/${basename(companionJs)}`};
+    }
+    return null;
 }
 
 /** The same-name stylesheet foo.css beside the page file, or null. */

@@ -230,18 +230,19 @@ test('companions and Page.css files below the pages folder; every other file 404
     } finally { await app.close(); await rm(folder, {recursive: true}); }
 });
 
-test('a page module that exports Logic is the page logic and is served as JavaScript', async () => {
+test('the file foo_aux.js of a page is its automatic JavaScript file and is served as JavaScript', async () => {
     const folder = await mkdtemp(join(tmpdir(), 'gramlot-js-server-'));
-    const module = `import {Page as BasePage} from ${JSON.stringify(PAGE_MODULE)};
-export class Page extends BasePage { main(root) { root.h1('One module'); } }
-export class Logic { greeting(kwargs) { return 'Hello, ' + kwargs.name; } }
+    const module = `export class Logic { greeting(kwargs) { return 'Hello, ' + kwargs.name; } }
 `;
-    await writeFile(join(folder, 'single.js'), module);
+    await writeFile(join(folder, 'single.js'), `import {Page as BasePage} from ${JSON.stringify(PAGE_MODULE)};
+export class Page extends BasePage { main(root) { root.h1('One module'); } }
+`);
+    await writeFile(join(folder, 'single_aux.js'), module);
     const app = await startServer({pages: folder});
     try {
         const {argument} = bootstrap(await (await fetch(app.url + '/single')).text());
-        assert.deepEqual(argument.resources, {collections: new GramlotServer().collections.map(({name,module,buildId})=>({name,url:module,buildId})), css: ['/themes/gramlot-base/theme.css'], js: [{url: '/single.js', group: null}]});
-        const response = await fetch(app.url + '/single.js');
+        assert.deepEqual(argument.resources, {collections: new GramlotServer().collections.map(({name,module,buildId})=>({name,url:module,buildId})), css: ['/themes/gramlot-base/theme.css'], js: [{url: '/single_aux.js', group: null}]});
+        const response = await fetch(app.url + '/single_aux.js');
         assert.equal(response.status, 200);
         assert.ok(response.headers.get('content-type').startsWith('text/javascript'));
         assert.equal(await response.text(), module);

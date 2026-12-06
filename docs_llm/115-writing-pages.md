@@ -19,8 +19,8 @@ Block ID: **GS-115-005**.
 - Import the core as `@gramlot/gramlot` (npm); another name bundles a second copy.
 - `*_aux.js` is never a page.
 - Browser-compatible imports only (esbuild); `node:*` fails the build, output kept.
-- The build imports the module in Node (as `GramlotFileServer`) for `Page.css` and `Logic`;
-  `main` runs only in the Worker; module-level code runs at build.
+- The build imports the module in Node (as `GramlotFileServer`) for `Page.css` and
+  `Page.js_auto_requires`; `main` runs only in the Worker; module-level code runs at build.
 
 Folder: `build pages -o dist`: first-level `.js`/`.mjs` = pages (`index.js` →
 index, `about.js` → `about/index.html`); names `[a-z][a-z0-9_-]*`; subfolders hold
@@ -34,13 +34,15 @@ js-server.
 
 Block ID: **GS-115-010**.
 
-`Logic` of the page module, else `<name>_aux.js`; neither → no logic methods; both → `Two logic modules for
-one page`. Root group: `func: 'greeting'`; formula `method(kwargs)`, controller
+`Logic` of the automatic JavaScript file (`Page.js_auto_requires`, default `'{page}_aux'` → `<name>_aux.js`;
+`''` → none); a `Logic` export of the page module is ignored; no `<name>_aux.js` → no logic methods. Not a
+string → `InvalidResourceName` `Page.js_auto_requires must be a string`; two names →
+`Page.js_auto_requires names one file`. Root group: `func: 'greeting'`; formula `method(kwargs)`, controller
 `method(node, kwargs)`.
 
 - Bundled as one ES module for the window; `@gramlot/gramlot/page` → the core of
   the window (`GramlotStandalone`): one core copy, small module.
-- The Worker returns the URL (`/<name>.js` or `/<name>_aux.js`); the window maps it
+- The Worker returns the URL (`/<name>_aux.js`); the window maps it
   to a Blob URL; a failing import stops the start and releases the Worker.
 - Inline code runs in the window (`'unsafe-eval'` in the file, no policy in the
   directory; [Configuration](120-configuration.md)).

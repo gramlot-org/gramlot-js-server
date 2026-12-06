@@ -27,7 +27,7 @@ npm install @gramlot/gramlot @gramlot/gramlot-js-server
 mkdir pages
 ```
 
-`pages/index.js` (Page and Logic), `pages/index.css`, `serve.mjs`.
+`pages/index.js` (Page), `pages/index_aux.js` (Logic), `pages/index.css`, `serve.mjs`.
 
 <a id="gn-110-010"></a>
 
@@ -50,7 +50,11 @@ export class Page extends BasePage {
         pane.dataSetter({destination_path: '.name', value: 'Ada'});
     }
 }
+```
 
+`pages/index_aux.js`:
+
+```js
 export class Logic {
     greeting(kwargs) { return 'Hello, ' + kwargs.name; }
 }
@@ -66,10 +70,12 @@ export class Logic {
 
 Block ID: **GN-110-015**.
 
-`Logic` runs in the browser, `main` on the server. The browser imports the page
-module for its `Logic`: public, imports must resolve in the browser
-(`@gramlot/gramlot/page` through the import map). `index_aux.js` also admitted;
-both → error. `Logic` is optional: no named logic, no class.
+`Logic` runs in the browser, `main` on the server. `Logic` is in `index_aux.js`,
+the automatic JavaScript file (`Page.js_auto_requires`, default `'{page}_aux'`).
+The browser imports it, not the page module; its imports must resolve in the browser
+(`@gramlot/gramlot/page` through the import map). A `Logic` export of `index.js` is
+ignored. The adapter answers a GET of every `.js` below the pages folder: no secrets
+in the page module. `Logic` is optional: no named logic, no `index_aux.js`.
 
 <a id="gn-110-020"></a>
 
@@ -103,7 +109,7 @@ console.log(app.url);
 
 `node serve.mjs` prints `http://127.0.0.1:8080`; Bun: import from
 `@gramlot/gramlot-js-server/bun`, `bun serve.mjs`. `curl -s http://127.0.0.1:8080/` shows
-`"resources":{"css":["/index.css"],"js":[{"url":"/index.js","group":null}]}`.
+`"resources":{"css":["/index.css"],"js":[{"url":"/index_aux.js","group":null}]}`.
 
 <a id="gn-110-030"></a>
 

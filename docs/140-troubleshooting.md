@@ -17,8 +17,8 @@ Block ID: **GS-140-005**.
 | Message | Cause | Fix |
 | --- | --- | --- |
 | `Page modules must export a subclass of Page` | The module exports no `Page`, or its `Page` extends a second copy of the core: the page imports the core under a retired package name (`@genro/gramlot`, `@gramlot/native-html`) instead of `@gramlot/gramlot`, as the exporter does, or two installations are linked | Import `@gramlot/gramlot/page` in the page; keep one core installation in `node_modules` |
-| `Standalone module not provided: /<name>.js` | A custom shell called `mount` without the logic module in `modules` | Pass `modules: {'/<name>.js': url}`; the exported documents do this themselves |
-| `/<name>.js: import failed: <reason>` | The logic module throws at import, or its `Logic` export is not a valid class | Fix the module; an export `Logic` must be a class with plain methods |
+| `Standalone module not provided: /<name>_aux.js` | A custom shell called `mount` without the logic module in `modules` | Pass `modules: {'/<name>_aux.js': url}`; the exported documents do this themselves |
+| `/<name>_aux.js: import failed: <reason>` | The logic module throws at import, or its `Logic` export is not a valid class | Fix the module; an export `Logic` must be a class with plain methods |
 | `Standalone Page.css must be an array of strings` | `static css` is not an array of strings | Declare `static css = ['/theme.css']` or leave it out |
 | `Standalone CSS with assetRoot must be root-relative without traversal`, `Standalone CSS must remain under assetRoot` | A directory export with a relative, protocol-relative or `..` stylesheet URL | Use `/path/inside/export.css` with the file in the folder of the pages (or in `assets`) |
 | Nothing happens, the console shows a `script-src` violation | The file was edited after the build: the hash in the policy no longer matches the script | Rebuild; never edit the exported script |
@@ -72,7 +72,8 @@ Block ID: **GS-140-020**.
 | `A *_aux file is a page companion, not a page: <path>` | The companion was passed as the page | Pass `<name>.js` |
 | `The module exports no class Page: <path>` | A module without `Page`, or a module at the first level of a folder build that is not a page | Export `Page`; in a folder, move shared modules to a subfolder |
 | `Page file <name>: a page name starts with a lowercase letter, …` | A first-level file of a folder build named outside `[a-z][a-z0-9_-]*` | Rename it (`chi-siamo.js`) |
-| `Two logic modules for one page: <page> and <aux>` | The page module exports `Logic` and `<name>_aux.js` exists | Keep one |
+| No message: the page file exports `Logic` but its formulas find no method | There is no `<name>_aux.js`: the page has no logic; a `Logic` export of the page file is ignored | Move `Logic` to `<name>_aux.js` |
+| `Page.js_auto_requires must be a string`, `Page.js_auto_requires names one file` | `static js_auto_requires` is not a string, or names two files | Give one name (`'{page}_aux'`), or `''` for no logic module |
 | `One file cannot include the stylesheet <url>: only local files are inlined`, `Page.css <url> is not a file in the folder of the page` | A remote or missing `Page.css` URL in a single-file build | Use a file of the page folder or `/themes/…`; for remote stylesheets build a directory |
 | `Output must be an HTML file` | `-o` without `.html`/`.htm` | Name the output `.html` |
 | esbuild `Could not resolve "node:fs"` (or another Node module) | The page or an import needs Node | Keep page imports browser-compatible; the previous output is untouched |

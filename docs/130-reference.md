@@ -38,7 +38,7 @@ Block ID: **GS-130-010**.
   stylesheets through the core `HtmlBuilder`, with the policy of
   [GS-120-015](120-configuration.md). Errors: `TypeError` for the extensions, for
   a `*_aux` page, for a module without `Page` and for a stylesheet that cannot be
-  inlined; `Two logic modules for one page`; esbuild errors for the bundle, `HtmlBuilder changed the runtime script: its CSP hash would not match`
+  inlined; `Page.js_auto_requires must be a string`, `Page.js_auto_requires names one file`; esbuild errors for the bundle, `HtmlBuilder changed the runtime script: its CSP hash would not match`
   if the rendered script differs from the hashed one.
 - `buildDirectory({pages, output, assets = []}) → Promise<{output, routes}>`.
   Validates everything before writing, stages the directory and renames it over a
@@ -131,12 +131,12 @@ Block ID: **GS-130-025**.
 | Script | Checks |
 | --- | --- |
 | `npm test` | Exporter output and failure handling, stylesheets, page logic, directory and folder export, gallery, bundles, `GramlotWorkerServer` and transport, `mount`, the quick start with typing (jsdom) |
-| `serverless/scripts/verify_page_module_browser.mjs PLAYWRIGHT [ENGINE]` | A page with `Page` and `Logic` in one module, a core theme, `Page.css` and its stylesheet, and a page whose `Logic` imports `Bag` and `createDecimal` from `@gramlot/gramlot/page`, each as one file and as a directory |
+| `serverless/scripts/verify_page_module_browser.mjs PLAYWRIGHT [ENGINE]` | A page with `Page` and its `Logic` in `page_aux.js`, a core theme, `Page.css` and its stylesheet, and a page whose `Logic` imports `Bag` and `createDecimal` from `@gramlot/gramlot/page`, each as one file and as a directory |
 | `serverless/scripts/verify_gallery_browser.mjs PLAYWRIGHT [ENGINE]` | `gramlot-serverless gallery` from disk: the gallery page, frames and theme, every example, the `Logic` of the examples that call its methods |
 | `serverless/scripts/verify_quickstart_browser.mjs PLAYWRIGHT [ENGINE] [EXECUTABLE]` | The quick start as one file and as a directory export in a real browser: initial values, typing, the stylesheet, no HTTP(S) |
 | `serverless/scripts/verify_export_browser.mjs HTML PLAYWRIGHT EXECUTABLE TEXT [METHOD] [ENGINE]` | An exported file: `main`, live Source edits, optional `remoteSource`, Worker termination, no HTTP(S) |
 | `serverless/scripts/verify_inline_browser.mjs HTML PLAYWRIGHT [EXECUTABLE] [ENGINE]` | An exported file with inline code (`examples/inline-code`): formula, controller, `==`, `_if`/`_else`, `action`, `connect_onclick` and a remote Source, no CSP violation, no HTTP(S) |
-| `serverless/scripts/verify_worker_sentinel_browser.mjs PLAYWRIGHT [ENGINE] [EXECUTABLE]` | The core fixture `avvio` (Page and Logic in one module) under the policy of the single file: the Logic runs in the window only, a tampered copy blocked (needs a linked core checkout) |
+| `serverless/scripts/verify_worker_sentinel_browser.mjs PLAYWRIGHT [ENGINE] [EXECUTABLE]` | The core fixture `avvio` (Page, with its Logic in `page_aux.js`) under the policy of the single file: the Logic runs in the window only, a tampered copy blocked (needs a linked core checkout) |
 | `serverless/scripts/verify_shared_sanitizer_browser.mjs PLAYWRIGHT [ENGINE]` | File-origin grid editing and Data updates, shared runtime and lazy Markdown, editor identity and sanitization, with HTTP(S) blocked |
 | `scripts/check_docs.py` | Paired guides and Sphinx build of both views |
 

@@ -15,7 +15,7 @@ both projects in CI (`create/test/create.test.js`).
 Block ID: **GS-135-005**.
 
 Node.js 22+ with npm to build; a browser to open. Each page: one module, `Page`
-(builds) and, when the page has methods, `Logic` (methods called while it runs).
+(builds); when the page has methods, `<name>_aux.js` beside it exports `Logic` (methods called while it runs).
 
 <a id="gs-135-010"></a>
 
@@ -24,7 +24,7 @@ Node.js 22+ with npm to build; a browser to open. Each page: one module, `Page`
 Block ID: **GS-135-010**.
 
 `npm create @gramlot page iscrizione && cd iscrizione && npm install` (no word → asks
-`page or site?`). Files: `pages/index.js` (Page, Logic), `pages/index.css`, `serve.mjs`,
+`page or site?`). Files: `pages/index.js` (Page), `pages/index_aux.js` (Logic), `pages/index.css`, `serve.mjs`,
 `package.json`, `README.md`, `.gitignore`. The form writes `modulo.name`,
 `modulo.email` (`value: '^.name'`, `live: true`); `dataFormula` computes
 `modulo.summary` with `Logic.summary(kwargs)`.
@@ -76,7 +76,7 @@ Block ID: **GS-135-030**.
 
 `npm create @gramlot site club && cd club && npm install && npm run build` →
 `Built /…/club/dist: 2 pages (index, registration)`. `pages/index.js` (menu),
-`pages/registration.js` (the form, at `registration/`), `pages/site.css` (`Page.css`
+`pages/registration.js` (the form, at `registration/`), `pages/registration_aux.js` (its Logic), `pages/site.css` (`Page.css`
 `/site.css`); shared modules in subfolders. `dist/`: `index.html`,
 `registration/index.html`, `assets/`, `site.css`, theme. Links
 `registration/index.html` / `../index.html` work from disk, static site and
