@@ -161,17 +161,12 @@ export class Logic { editor(node){return codeMirrorWithOptions(node,{datapath:'d
 });
 
 
-test('the Worker embeds the optional TYTX companion and rejects invalid data', async t => {
+test('the Worker does not embed a data file beside the page', async t => {
     const dir = await folder(t), entry = join(dir,'foo.js');
     await writeFile(entry, "import {Page as BasePage} from '@gramlot/gramlot/page'; export class Page extends BasePage {main(root){root.p('^name');}}");
-    const {Bag} = await import('@gramlot/gramlot/page');
-    const {toTytx} = await import('@genrojs/tytx');
-    const data = new Bag(); data.setItem('name','Companion sentinel');
-    await writeFile(join(dir,'foo_data.tytx'),toTytx(data));
+    await writeFile(join(dir,'foo_data.tytx'),'{"rows":[[[],"name",null,"Companion sentinel",{}]]}::X');
     const result=await workerBundle(entry,options);
-    assert.match(result.text,/Companion sentinel/);
-    await writeFile(join(dir,'foo_data.tytx'),toTytx({name:'not a Bag'}));
-    await assert.rejects(workerBundle(entry,options),/must be a Data Bag/);
+    assert.doesNotMatch(result.text,/Companion sentinel/);
 });
 
 test('Visual Editor re-export uses the window Logic and SourcePicker, without another runtime', async t => {

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {JSDOM} from 'jsdom';
 import {fromTytx, toTytx} from '@genrojs/tytx';
-import {Bag, Page} from '@gramlot/gramlot/page';
+import {Page} from '@gramlot/gramlot/page';
 import {NAME_SYNTAX, NameSyntax} from '@gramlot/gramlot/server';
 import {GramlotWorkerServer} from '../src/gramlot-worker-server.js';
 import {WorkerServerAdapter} from '../src/worker-server-adapter.js';
@@ -400,19 +400,16 @@ test('page locale and timezone cross the Worker boundary and drive formatted dis
 });
 
 
-test('Worker initial companion data precedes defaults and is fresh on every main', async () => {
+test('the Worker server has no start data of its own', async () => {
     class Initial extends Page {
         main(root) { root.input({id:'name',value:'^name',default:'Default',live:true}); }
     }
-    const data = new Bag(); data.setItem('name','Ada',{caption:'Customer'});
-    const {transport,server} = channel(Initial,{initialData:toTytx(data)});
+    const {transport,server} = channel(Initial);
     const {pageId}=await transport.open(), doc=document();
     const app=new Gramlot({pageId,transport,document:doc});
     try {
         await app.start();
-        assert.equal(doc.querySelector('#name').value,'Ada');
-        assert.equal(app.data.getNode('name').attr.caption,'Customer');
-        app.data.setItem('name','Grace');
-        assert.equal((await server.resolveData('/')).getItem('name'),'Ada');
+        assert.equal(doc.querySelector('#name').value,'Default');
+        assert.equal('resolveData' in server,false);
     } finally { app.dispose();doc.defaultView.close(); }
 });
