@@ -1,14 +1,19 @@
 /** The storage of the Node.js and Bun adapter: names for folders of the local file system.
  * The Python counterpart is gramlot_py_server/storage.py. */
-import {existsSync, readFileSync, realpathSync, writeFileSync} from 'node:fs';
+import {existsSync, lstatSync, readFileSync, readlinkSync, realpathSync, writeFileSync} from 'node:fs';
 import {dirname, isAbsolute, relative, resolve, sep} from 'node:path';
 
-/** The real path of `path`: the links of the part that exists are resolved, as Python `Path.resolve()`. */
-function resolved(path) {
+/** The real path of `path`: the links of the part that exists are resolved, as Python `Path.resolve()`.
+ * A link to a file that does not exist is a link too: the path of its target is the real path. */
+function resolved(path, links = 0) {
     const absolute = resolve(path);
     if (existsSync(absolute)) return realpathSync(absolute);
     const parent = dirname(absolute);
-    return parent === absolute ? absolute : resolve(resolved(parent), relative(parent, absolute));
+    if (parent === absolute) return absolute;
+    const real = resolve(resolved(parent, links), relative(parent, absolute));
+    if (!lstatSync(real, {throwIfNoEntry: false})?.isSymbolicLink()) return real;
+    if (links === 40) throw new Error(`Too many levels of symbolic links: '${path}'`);
+    return resolved(resolve(dirname(real), readlinkSync(real)), links + 1);
 }
 
 /**

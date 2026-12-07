@@ -1,7 +1,7 @@
 /** The storage of the adapter. Mirror of tests/test_storage.py of gramlot-py-server. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {Storage, StorageNode} from '../src/storage.mjs';
@@ -41,9 +41,22 @@ test('node gives the node of a file that reads and writes', t => {
 test('node refuses a path outside the folder of the mount', t => {
     const {storage, folder} = fixture(t);
     symlinkSync(join(folder, 'outside.md'), join(folder, 'lessons', 'link.md'));
-    for (const path of ['../outside.md', 'notes/../../outside.md', join(folder, 'outside.md'), 'link.md']) {
+    // A link to a file that does not exist, and a link to a folder that does not exist.
+    symlinkSync(join(folder, 'new.md'), join(folder, 'lessons', 'new-link.md'));
+    symlinkSync(join(folder, 'new-folder'), join(folder, 'lessons', 'folder-link'));
+    for (const path of ['../outside.md', 'notes/../../outside.md', join(folder, 'outside.md'), 'link.md',
+        'new-link.md', 'folder-link/new.md']) {
         assert.throws(() => storage.node(`lessons:${path}`), {name: 'TypeError', message: /outside the mount 'lessons'/}, path);
     }
+    assert.ok(!existsSync(join(folder, 'new.md')));
+    // A link to a file that does not exist below the folder of the mount is a path of the mount.
+    symlinkSync(join(folder, 'lessons', 'notes', 'later.md'), join(folder, 'lessons', 'later-link.md'));
+    storage.node('lessons:later-link.md').writeText('later');
+    assert.equal(readFileSync(join(folder, 'lessons', 'notes', 'later.md'), 'utf8'), 'later');
+    // Two links that name each other have no real path.
+    symlinkSync(join(folder, 'lessons', 'loop-b'), join(folder, 'lessons', 'loop-a'));
+    symlinkSync(join(folder, 'lessons', 'loop-a'), join(folder, 'lessons', 'loop-b'));
+    assert.throws(() => storage.node('lessons:loop-a'), /Too many levels of symbolic links/);
 });
 
 test('node refuses a mount that the storage does not have', t => {
