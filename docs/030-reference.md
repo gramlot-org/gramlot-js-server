@@ -22,9 +22,9 @@ The two host modules also export `Application`, `Site`, `createApplication`,
 resolve the same copy of the core, or `instanceof Page` fails
 ([Troubleshooting](040-troubleshooting.md)). The Page base class,
 `GramlotServer` and `GramlotFileServer` are the core's: `@gramlot/gramlot/page` and
-`@gramlot/gramlot/server`. The package installs the command `gramlot`
-(section 025); `@gramlot/gramlot-examples` 0.3.4 or later is an optional peer
-dependency, needed by `gramlot … gallery` only.
+`@gramlot/gramlot/server`. The package installs no command.
+`@gramlot/gramlot-examples` 0.3.4 or later is an optional peer dependency.
+Only `startGallery` of `src/gallery.mjs` needs it; that module is not in the package `exports`.
 
 <a id="gn-130-010"></a>
 
@@ -122,55 +122,6 @@ Block ID: **GN-130-020**.
 
 <a id="gn-130-025"></a>
 
-## 025 · The command gramlot
-
-Block ID: **GN-130-025**.
-
-The runtime comes first, then the command:
-
-```sh
-gramlot node gallery [--host HOST] [--port PORT] [--mount PATH] [--catalog CATALOG.json PAGES]... [--serverless-download URL]
-gramlot bun gallery  [same options]
-```
-
-`gallery` serves the gallery of `@gramlot/gramlot-examples` on Node.js or Bun:
-the families of the `catalog.json` of the installed examples package and
-the families of each `--catalog`, a pair of an environment `catalog.json` and its
-pages folder (GE-010 of gramlot-examples).
-
-| Option | Default | Effect |
-| --- | --- | --- |
-| `--host` | `127.0.0.1` | Listening address |
-| `--port` | `8080` | Listening port; `0` selects a free one |
-| `--mount` | none | Serves every URL under the prefix: `--mount /js` → `http://127.0.0.1:8080/js/` |
-| `--catalog` | none | Two values, repeatable |
-| `--serverless-download` | none | URL of an offline gallery ZIP that the deployment serves; the gallery shows a footer link to it ([Tutorial](010-tutorial.md), section 040) |
-
-The command prints `Gramlot gallery (node): <URL>` and stops on `SIGINT` or
-`SIGTERM`. Each example opens at the URL of its key (`/js/<key>`). `gramlot bun
-gallery` started from Node runs again with `bun`, and `gramlot node gallery`
-started from Bun runs again with `node`; a missing executable is reported as
-`gramlot: bun is not on PATH`. Without `@gramlot/gramlot-examples` the command
-answers `The gallery needs @gramlot/gramlot-examples: npm install @gramlot/gramlot-examples`.
-
-[gramlot-py-server](https://github.com/gramlot-org/gramlot-py-server) installs a
-Python command with the same name, `gramlot`. Run each one from its own
-installation, so they do not clash: this command through `npx gramlot` or the
-project's `node_modules/.bin`, the Python command inside its virtual environment.
-
-The gallery stages one page module per example in a temporary folder, removed on
-stop: a subclass of the example that adds the gallery frame script, its stylesheet
-and a `<key>_aux.js` that re-exports every name of the example's page module
-(`export *`: `Logic` when the module exports it, no `Logic` when it does not), served
-as JavaScript (GE-010 §025 of gramlot-examples). The test
-`server/test/verify_gallery_browser.mjs` opens every example under `/js` in a real
-browser.
-
-Setup quick starts remain in the server README and tutorials; the gallery does
-not include their sections or routes. Registration form remains an application
-example in the standalone gallery.
-
-
 <a id="gn-130-030"></a>
 
 ## 030 · Root manifest and reusable index
@@ -179,8 +130,7 @@ Block ID: **GN-130-030**.
 
 A root Page with `static installable = true`, `static title` and
 `static appIcon = '/app-icon.png'` advertises `<prefix>/app.webmanifest`.
-Supply that square 512×512 PNG in the existing asset map. The gallery command
-already includes its app icon. GET/HEAD return `application/manifest+json`, without
+Supply that square 512×512 PNG in the existing asset map. GET/HEAD return `application/manifest+json`, without
 a page session or RPC envelope; other verbs return 405. A disabled root answers
 404. Child pages never advertise their own manifest.
 

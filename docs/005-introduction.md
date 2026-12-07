@@ -25,9 +25,8 @@ gramlot-js-server serves JavaScript Gramlot pages from Node.js 22 or Bun. It
 connects a folder of trusted Page modules to the core's `GramlotFileServer` and exposes
 the pages over HTTP. `startServer` from `@gramlot/gramlot-js-server/node` runs on
 `node:http`; the same function from `@gramlot/gramlot-js-server/bun` runs on `Bun.serve`.
-The package also installs the command `gramlot`: `gramlot node gallery` and
-`gramlot bun gallery` serve the gallery of `@gramlot/gramlot-examples`
-([Reference](030-reference.md)).
+The package installs no command. The gallery of `@gramlot/gramlot-examples` starts
+from the gramlot-examples repository.
 
 The adapter owns the HTTP side: routing, payload parsing, the response
 and error mapping, the owner of each request, the mount prefix and the Content

@@ -59,14 +59,12 @@ jobs:
           node scripts/verify_quickstart_browser.mjs ../node_modules/playwright/index.mjs
           node scripts/verify_page_module_browser.mjs ../node_modules/playwright/index.mjs
           node scripts/verify_gallery_browser.mjs ../node_modules/playwright/index.mjs
-      - name: Server, checks in Chromium on Node and Bun (mount prefix, page logic, CSP, gallery)
+      - name: Server, checks in Chromium on Node and Bun (mount prefix, page logic, CSP)
         working-directory: server
         run: |
           chromium=$(node -p "require('../node_modules/playwright').chromium.executablePath()")
           node test/browser.mjs node ../node_modules/playwright/index.mjs "$chromium"
           node test/browser.mjs bun ../node_modules/playwright/index.mjs "$chromium"
-          node test/verify_gallery_browser.mjs node ../node_modules/playwright/index.mjs
-          node test/verify_gallery_browser.mjs bun ../node_modules/playwright/index.mjs
       - name: "@gramlot/create, templates in Chromium (from disk and from npm start)"
         working-directory: create
         run: node test/verify_templates_browser.mjs ../node_modules/playwright/index.mjs
@@ -132,12 +130,11 @@ jobs:
           node scripts/verify_quickstart_browser.mjs ../node_modules/playwright/index.mjs
           node scripts/verify_page_module_browser.mjs ../node_modules/playwright/index.mjs
           node scripts/verify_gallery_browser.mjs ../node_modules/playwright/index.mjs
-      - name: Server, checks in Chromium on Node (mount prefix, page logic, CSP, gallery)
+      - name: Server, checks in Chromium on Node (mount prefix, page logic, CSP)
         working-directory: gramlot-js-server/server
         run: |
           chromium=$(node -p "require('../node_modules/playwright').chromium.executablePath()")
           node test/browser.mjs node ../node_modules/playwright/index.mjs "$chromium"
-          node test/verify_gallery_browser.mjs node ../node_modules/playwright/index.mjs
 
   documentation:
     runs-on: ubuntu-latest

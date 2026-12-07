@@ -140,9 +140,9 @@ export. An existing installation or exported folder does not update itself when
 upstream changes. First-party dependencies remain unpinned; the published 0.1.x and 0.2.0
 releases remain immutable.
 
-The gallery commands of this repository are `gramlot node gallery`, `gramlot bun
-gallery` and `gramlot-serverless gallery`
-([GN-130 section 025](../030-reference.md), [GS-130 section 030](../130-reference.md)).
+The gallery command of this repository is `gramlot-serverless gallery`
+([GS-130 section 030](../130-reference.md)). The gallery on Node.js or Bun starts
+from the gramlot-examples repository.
 
 See the [Gramlot guide](https://github.com/gramlot-org/gramlot/blob/main/docs/public/025-try.md#gc-025-020) for the authoritative shared policy. Public documentation follows `main`; unpublished development changes are not yet part of that public reference.
 

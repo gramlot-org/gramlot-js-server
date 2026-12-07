@@ -221,9 +221,8 @@ core runtime, optional asset and prepared collections together.
 
 Block ID: **GN-120-045**.
 
-The gallery option `editorJavaScript` (CLI `--editor-javascript`) supplies one JS
-page to the Visual Editor. It is read-only unless `remoteEdit` (`--remote-edit`)
-is explicitly enabled. The adapter's VisualEditorDocuments service accepts a
+The `startGallery` option `editorJavaScript` supplies one JS page to the Visual
+Editor. The page is read-only unless the option `remoteEdit` is `true`. The adapter's VisualEditorDocuments service accepts a
 host-owned key/file map, not arbitrary browser paths.
 
 Save validates UTF-8, size, syntax and revision and atomically replaces the file;

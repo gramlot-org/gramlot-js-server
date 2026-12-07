@@ -105,7 +105,7 @@ Block ID: **GN-140-025**.
   specifier`). The `_aux.js` file imports a package that exists only on the server:
   move that import to the page module, which the browser does not import.
   `@gramlot/gramlot/page` resolves through the import map.
-- **`The gallery needs @gramlot/gramlot-examples`.** `gramlot … gallery` without
+- **`The gallery needs @gramlot/gramlot-examples`.** `startGallery` runs without
   the examples package: `npm install @gramlot/gramlot-examples`.
 - **Payload too large (413).** The adapter sets no limit: the proxy in front
   answered 413. Raise its limit (nginx `client_max_body_size`) or send less data.

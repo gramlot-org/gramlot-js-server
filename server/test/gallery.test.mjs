@@ -1,17 +1,14 @@
-/** The gallery of @gramlot/gramlot-examples and the gramlot command, on Node and on Bun. */
+/** The gallery of @gramlot/gramlot-examples, on Node and on Bun. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {spawn, spawnSync} from 'node:child_process';
 import {existsSync, readFileSync} from 'node:fs';
 import {mkdtemp, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {createInterface} from 'node:readline';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {startGallery} from '../src/gallery.mjs';
 
 const runtime = globalThis.Bun ? 'bun' : 'node';
-const cli = fileURLToPath(new URL('../src/cli.mjs', import.meta.url));
 
 test('the gallery stages one route per example under the mount prefix', async () => {
     const app = await startGallery({runtime, port: 0, mountPath: '/js/', serverlessDownloadUrl: '/downloads/gallery.zip'});
@@ -105,35 +102,6 @@ test('the companion of an example re-exports every name of its module: valid wit
     } finally {
         await app.close();
         await rm(folder, {recursive: true, force: true});
-    }
-});
-
-test('the command: usage, unknown runtime or option, invalid port', () => {
-    const run = (...args) => spawnSync(process.execPath, [cli, ...args], {encoding: 'utf8'});
-    assert.match(run('--help').stdout, /gramlot node gallery/);
-    for (const [args, message] of [[['deno', 'gallery'], /Usage/], [['node', 'serve'], /Usage/],
-        [['node', 'gallery', '--verbose'], /Unknown option --verbose/], [['node', 'gallery', '--port', 'x'], /Invalid port/],
-        [['node', 'gallery', '--catalog', 'catalog.json'], /--catalog needs a value/]]) {
-        const result = run(...args);
-        assert.equal(result.status, 1, args.join(' '));
-        assert.match(result.stderr, message);
-    }
-});
-
-test('the command runs the gallery on the other runtime when asked', async () => {
-    const other = runtime === 'node' ? 'bun' : 'node';
-    if (spawnSync(other, ['--version']).error) return;
-    const child = spawn(process.execPath, [cli, other, 'gallery', '--port', '0'], {stdio: ['ignore', 'pipe', 'inherit']});
-    try {
-        const line = await new Promise((done, fail) => {
-            createInterface({input: child.stdout}).once('line', done);
-            child.once('exit', code => fail(new Error(`exit ${code}`)));
-        });
-        assert.match(line, new RegExp(`^Gramlot gallery \\(${other}\\): http://127\\.0\\.0\\.1:\\d+/$`));
-        assert.equal((await fetch(line.split(': ')[1])).status, 200);
-    } finally {
-        child.kill('SIGTERM');
-        await new Promise(done => child.exitCode !== null ? done() : child.once('exit', done));
     }
 });
 

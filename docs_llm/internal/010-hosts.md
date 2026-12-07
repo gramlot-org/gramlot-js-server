@@ -116,9 +116,9 @@ to receive changes. Installed environments and exports do not refresh themselves
 Generated assets are outputs, not another source. First-party dependencies remain
 unpinned; published 0.1.x and 0.2.0 releases are immutable.
 
-Gallery commands of this repository: `gramlot node gallery`, `gramlot bun gallery`,
-`gramlot-serverless gallery` ([GN-130 section 025](../030-reference.md),
-[GS-130 section 030](../130-reference.md)).
+Gallery command of this repository: `gramlot-serverless gallery`
+([GS-130 section 030](../130-reference.md)). The gallery on Node.js or Bun starts
+from the gramlot-examples repository.
 
 See the [Gramlot guide](https://github.com/gramlot-org/gramlot/blob/main/docs/public/025-try.md#gc-025-020) for the authoritative shared policy. Public documentation follows `main`; unpublished development changes are not yet part of that public reference.
 

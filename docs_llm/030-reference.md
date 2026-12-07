@@ -15,8 +15,8 @@ host requires Bun`). Both also export `Application`, `Site`, `createApplication`
 `@gramlot/gramlot-js-server/visual-editor` → `VisualEditorDocuments`.
 `@gramlot/gramlot` is a peer: one copy for adapter and
 pages. `Page`: `@gramlot/gramlot/page`; `GramlotServer`, `GramlotFileServer`:
-`@gramlot/gramlot/server`. Command `gramlot` (025); optional peer
-`@gramlot/gramlot-examples` >=0.3.4 for the gallery.
+`@gramlot/gramlot/server`. No command. Optional peer
+`@gramlot/gramlot-examples` >=0.3.4 for `startGallery` (`src/gallery.mjs`, not exported).
 
 <a id="gn-130-010"></a>
 
@@ -81,27 +81,6 @@ not JSON or without string `pageId` (`Close message is not JSON`, `Close message
 
 <a id="gn-130-025"></a>
 
-## 025 · The command gramlot
-
-Block ID: **GN-130-025**.
-
-`gramlot node|bun gallery [--host 127.0.0.1] [--port 8080] [--mount PATH]
-[--catalog CATALOG.json PAGES]... [--serverless-download URL]`: gallery of
-`@gramlot/gramlot-examples`, the families of its `catalog.json` + each `--catalog`;
-`--serverless-download` adds a footer link to an offline gallery ZIP that the deployment serves. Setup quick starts stay in the server documentation,
-not in the gallery. Prints `Gramlot gallery (node):
-<URL>`; stops on `SIGINT`/`SIGTERM`; runs again with `bun`/`node` when asked
-(`gramlot: bun is not on PATH`); missing examples package → `The gallery needs
-@gramlot/gramlot-examples: …`. gramlot-py-server installs a Python `gramlot` too: run
-this one through `npx gramlot` or `node_modules/.bin`, the Python one inside its
-virtual environment. Staging in a temporary folder (GE-010 §025); checked
-by `server/test/verify_gallery_browser.mjs`.
-
-Setup quick starts remain in the server README and tutorials; the gallery does
-not include their sections or routes. Registration form remains an application
-example in the standalone gallery.
-
-
 <a id="gn-130-030"></a>
 
 ## 030 · Root manifest and reusable index
@@ -110,8 +89,7 @@ Block ID: **GN-130-030**.
 
 A root Page with `static installable = true`, `static title` and
 `static appIcon = '/app-icon.png'` advertises `<prefix>/app.webmanifest`.
-Supply that square 512×512 PNG in the existing asset map. The gallery command
-already includes its app icon. GET/HEAD return `application/manifest+json`, without
+Supply that square 512×512 PNG in the existing asset map. GET/HEAD return `application/manifest+json`, without
 a page session or RPC envelope; other verbs return 405. A disabled root answers
 404. Child pages never advertise their own manifest.
 

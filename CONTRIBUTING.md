@@ -39,7 +39,6 @@ Browser checks of the server, from `server/` (runtime `node` or `bun`):
 
 ```sh
 node test/browser.mjs node ../node_modules/playwright/index.mjs <chromium executable>   # mount prefix, page logic, CSP
-node test/verify_gallery_browser.mjs node ../node_modules/playwright/index.mjs           # gramlot node gallery under /js
 ```
 
 ## Commits and branches
@@ -57,9 +56,8 @@ node test/verify_gallery_browser.mjs node ../node_modules/playwright/index.mjs  
   `docs/internal/` and `docs_llm/internal/`, out of the published build.
 - The README quick starts are `server/test/fixtures/quickstart/` and
   `serverless/examples/quickstart/`: keep the README, the tutorials, the fixtures
-  and the gallery pages of `server/gallery/` and `serverless/gallery/` equal (the
-  tests compare them). The page template of `create/` is the gallery page
-  `serverless-02`.
+  and the gallery pages of `serverless/gallery/` equal (the tests compare
+  them). The page template of `create/` is the gallery page `serverless-02`.
 
 ## Releases
 

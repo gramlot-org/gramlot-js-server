@@ -142,13 +142,12 @@ The examples of [gramlot-examples](https://github.com/gramlot-org/gramlot-exampl
 each page beside its code:
 
 ```sh
-npm install @gramlot/gramlot @gramlot/gramlot-js-server @gramlot/gramlot-serverless @gramlot/gramlot-examples
-npx gramlot node gallery                 # http://127.0.0.1:8080/, on Node.js
-npx gramlot bun gallery --mount /js      # http://127.0.0.1:8080/js/, on Bun
+npm install @gramlot/gramlot @gramlot/gramlot-serverless @gramlot/gramlot-examples
 npx gramlot-serverless gallery gallery   # a folder that opens from disk: gallery/index.html
 ```
 
-Setup quick starts stay in this README and the server tutorials, outside the
+The gallery on a Node.js or Bun server starts from the gramlot-examples
+repository. Setup quick starts stay in this README and the server tutorials, outside the
 gallery. The standalone gallery also includes the Registration form application.
 
 ## Updating
@@ -191,7 +190,7 @@ Follow [Update packaged galleries and exports](docs/010-tutorial.md#gn-110-035) 
 | | Verified |
 | --- | --- |
 | Gramlot | `@gramlot/gramlot` 0.3.6; `@gramlot/gramlot-examples` 0.3.4; `@genrojs/builders` 0.6.0 |
-| Runtimes | Node.js 22 (CI) and 23.11; Bun 1.3.14 (server and gallery) |
+| Runtimes | Node.js 22 (CI) and 23.11; Bun 1.3.14 (server and `startGallery`) |
 | Browsers | Chromium 153 and WebKit 26.6 (pages, gallery, exports); Firefox 155 for the core qualification of 0.2.0. WebKit is not Safari; Safari is not verified. |
 
 ## Tests and contributing

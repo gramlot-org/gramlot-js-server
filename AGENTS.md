@@ -6,7 +6,7 @@ Follow ../gramlot/AGENTS.md and its constitution for framework matters.
 The repository is an npm workspace with three packages:
 
 - `server/`, `@gramlot/gramlot-js-server`: the Node.js and Bun host adapter and
-  the command `gramlot <runtime> gallery`;
+  the function `startGallery` of `src/gallery.mjs`;
 - `serverless/`, `@gramlot/gramlot-serverless`: the standalone Browser/Worker
   exporter and the command `gramlot-serverless build|gallery`;
 - `create/`, `@gramlot/create`: `npm create @gramlot page|site <folder>`.
@@ -53,12 +53,11 @@ The repository is an npm workspace with three packages:
 - The README quick start is the page in `server/test/fixtures/quickstart/`,
   executed by `server/test/quickstart.test.mjs`; change both together.
 - The gallery (`src/gallery.mjs`) stages pages as GE-010 §025 of gramlot-examples
-  describes; `@gramlot/gramlot-examples` is an optional peer dependency. The
-  family of each runtime is in `gallery/<runtime>/`.
+  describes; `@gramlot/gramlot-examples` is an optional peer dependency.
+  `src/gallery.mjs` is not in the package `exports`.
 - Before a commit: `npm test -w server` and, from `server/`,
   `bun test test/server.test.mjs test/quickstart.test.mjs test/gallery.test.mjs`;
-  for behavior changes also the browser harnesses `server/test/browser.mjs` and
-  `server/test/verify_gallery_browser.mjs`.
+  for behavior changes also the browser harness `server/test/browser.mjs`.
 
 ## serverless/
 

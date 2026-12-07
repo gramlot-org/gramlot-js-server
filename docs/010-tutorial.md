@@ -200,11 +200,10 @@ Stop the gallery. In the consumer project containing the `package.json` and
 npm install --package-lock=false --save-prefix='>=' @gramlot/gramlot@latest @gramlot/gramlot-examples@latest @gramlot/gramlot-js-server@latest
 npm ls @gramlot/gramlot @gramlot/gramlot-examples @gramlot/gramlot-js-server --all
 node --input-type=module -e "console.log(import.meta.resolve('@gramlot/gramlot/page')); console.log(import.meta.resolve('@gramlot/gramlot-examples'));"
-npx gramlot node gallery --port 8080
 ```
 
-Use `bun` instead of `node` for the Bun host and retain your previous port/mount
-options. `npm ls` should report no invalid dependencies. `deduped` is normal;
+Then start the gallery again from the gramlot-examples repository, with the same
+options as before. `npm ls` should report no invalid dependencies. `deduped` is normal;
 local links pointing at different core copies need the checkout procedure below.
 
 For a **serverless gallery**, use this package set in its build project:
@@ -225,7 +224,7 @@ requirements without upper bounds. `--package-lock=false` ignores an existing
 package lock for this installation and does not write one; do not later replay a
 stale lock with `npm ci`. Review any application lock/constraint policy that would
 freeze first-party packages. See [npm install](https://docs.npmjs.com/cli/v11/commands/npm-install/).
-A plain `npm install` or rerunning `npx gramlot` is not proof of an update.
+A plain `npm install` is not proof of an update.
 
 Published packages already contain their browser bundles. **Do not run a source
 build in a registry consumer.** If you use local links or repository checkouts,
@@ -241,10 +240,11 @@ same physical core package. Then run the
 Block ID: **GN-110-040**.
 
 Hosted Python and Node galleries can display a footer link to a serverless ZIP.
-Pass `--serverless-download /downloads/gramlot-gallery-serverless.zip` to
-`gramlot uvicorn gallery` or `gramlot node gallery`. The deployment serves that
-static file; the gallery does not generate an archive per request. Omit the option
-when no archive is available. Custom gallery subclasses use
+In Python, pass `serverless_download_url='/downloads/gramlot-gallery-serverless.zip'`
+to `stage` of gramlot-py-server. On Node.js or Bun, pass the option
+`serverlessDownloadUrl: '/downloads/gramlot-gallery-serverless.zip'` to `startGallery`.
+The deployment serves that static file; the gallery does not generate an archive
+per request. Omit the option when no archive is available. Custom gallery subclasses use
 `serverless_download_url` (Python) or `serverlessDownloadUrl` (JavaScript).
 
 Build the archive with `gramlot-serverless gallery OUTPUT`, include the complete

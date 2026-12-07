@@ -26,8 +26,8 @@ Serves JavaScript Gramlot pages from Node.js 22 (`@gramlot/gramlot-js-server/nod
 owner of each request, mount prefix, CSP header. Core `GramlotServer`: page lookup,
 bootstrap, `main`, remote Source, close. The adapter follows the public
 [server protocol](https://gramlot.readthedocs.io/en/latest/docs/public/101-server-protocol.html), Part B (methods and `Allow`, status
-codes, owner cookie, headers). No database, no Python. Command `gramlot node|bun
-gallery`: the gallery of `@gramlot/gramlot-examples` ([Reference](030-reference.md)).
+codes, owner cookie, headers). No database, no Python. No command. The gallery of
+`@gramlot/gramlot-examples` starts from the gramlot-examples repository.
 
 <a id="gn-105-010"></a>
 
