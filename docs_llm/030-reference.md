@@ -16,7 +16,7 @@ host requires Bun`). Both also export `Application`, `Site`, `createApplication`
 `@gramlot/gramlot` is a peer: one copy for adapter and
 pages. `Page`: `@gramlot/gramlot/page`; `GramlotServer`, `GramlotFileServer`:
 `@gramlot/gramlot/server`. No command. Optional peer
-`@gramlot/gramlot-examples` >=0.3.4 for `startGallery` (`src/gallery.mjs`, not exported).
+`@gramlot/gramlot-examples` for `startGallery` (`src/gallery.mjs`, not exported).
 
 <a id="gn-130-010"></a>
 

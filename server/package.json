@@ -18,8 +18,8 @@
     "node": ">=22"
   },
   "peerDependencies": {
-    "@gramlot/gramlot": ">=0.5.0 <0.6.0",
-    "@gramlot/gramlot-examples": ">=0.3.26"
+    "@gramlot/gramlot": "*",
+    "@gramlot/gramlot-examples": "*"
   },
   "peerDependenciesMeta": {
     "@gramlot/gramlot-examples": {
@@ -27,8 +27,8 @@
     }
   },
   "devDependencies": {
-    "@genrojs/tytx": ">=0.16.3",
-    "@gramlot/gramlot-examples": ">=0.3.26"
+    "@genrojs/tytx": "*",
+    "@gramlot/gramlot-examples": "*"
   },
   "exports": {
     "./node": "./src/node.mjs",

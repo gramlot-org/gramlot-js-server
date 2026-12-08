@@ -10,8 +10,6 @@ import {fileURLToPath} from 'node:url';
 
 const here = fileURLToPath(new URL('./', import.meta.url));
 const cli = fileURLToPath(new URL('../src/cli.js', import.meta.url));
-const version = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')).version;
-// The core floor of a new project is the one the adapter requires.
 const serverPeers = JSON.parse(await readFile(new URL('../../server/package.json', import.meta.url), 'utf8')).peerDependencies;
 
 async function workspace(t) {
@@ -48,8 +46,9 @@ test('page: pages/index.js with Page, pages/index_aux.js with Logic, the scripts
     assert.equal(manifest.name, 'my-form');
     assert.deepEqual(manifest.scripts, {build: 'gramlot-serverless build pages/index.js -o index.html',
         start: 'node serve.mjs', 'start:bun': 'bun serve.mjs'});
-    assert.deepEqual(manifest.dependencies, {'@gramlot/gramlot': serverPeers['@gramlot/gramlot'],
-        '@gramlot/gramlot-js-server': `>=${version}`, '@gramlot/gramlot-serverless': `>=${version}`});
+    assert.equal(serverPeers['@gramlot/gramlot'], '*');
+    assert.deepEqual(manifest.dependencies, {'@gramlot/gramlot': '*',
+        '@gramlot/gramlot-js-server': '*', '@gramlot/gramlot-serverless': '*'});
     const page = await import(join(project, 'pages/index.js'));
     assert.equal(typeof page.Page, 'function');
     assert.ok(!('Logic' in page));

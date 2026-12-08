@@ -23,7 +23,7 @@ resolve the same copy of the core, or `instanceof Page` fails
 ([Troubleshooting](040-troubleshooting.md)). The Page base class,
 `GramlotServer` and `GramlotFileServer` are the core's: `@gramlot/gramlot/page` and
 `@gramlot/gramlot/server`. The package installs no command.
-`@gramlot/gramlot-examples` 0.3.4 or later is an optional peer dependency.
+`@gramlot/gramlot-examples` is an optional peer dependency.
 Only `startGallery` of `src/gallery.mjs` needs it; that module is not in the package `exports`.
 
 <a id="gn-130-010"></a>

@@ -15,8 +15,8 @@ Block ID: **GS-130-005**.
 `mount` (window); `/gramlot-worker-server` → `GramlotWorkerServer` (Worker); `/directory` also
 `folderPages`. Command `gramlot-serverless` (`node serverless/src/cli.js`): `build
 PAGE.js -o OUTPUT.html`, `build FOLDER -o OUTPUT`, `gallery OUTPUT [--catalog …]`.
-Dependencies `@genrojs/builders >=0.6.0`, `esbuild`; peer `@gramlot/gramlot >=0.5.0 <0.6.0`;
-optional peer `@gramlot/gramlot-examples >=0.3.26` (gallery).
+Dependencies `@genrojs/builders`, `esbuild`; peer `@gramlot/gramlot`;
+optional peer `@gramlot/gramlot-examples` (gallery).
 
 <a id="gs-130-010"></a>
 
