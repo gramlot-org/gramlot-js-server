@@ -205,9 +205,11 @@ Development route update, 2026-10-20: explicit buildDirectory page maps may use 
 
 Block ID: **GS-130-040**.
 
-The Worker advertises `upload` and receives the browser-selected File after the
-shared preparation request. It reads at most 256 KiB at a time, reports progress
-and returns the application target outcome. A JavaScript Page registers its
+The Worker advertises `upload`. After preparation the browser reads the selected
+file and sends ordered `Uint8Array` blocks of up to 256 KiB. Each message carries
+`pageId`, `transferId`, `authorization`, `offset` and `block`. The shared engine
+reports progress from confirmed offsets and checks status after a lost reply.
+The final block returns the target outcome. A JavaScript Page registers its
 operation with `Page.registerUpload('method')`; the method returns an
 `UploadTarget` imported from `@gramlot/gramlot/page`. It validates its untrusted
 metadata and chooses its destination. The target implements `write`, `finish`,
@@ -221,26 +223,20 @@ is unsaved. The shared queue does not retry an uncertain outcome automatically.
 Browser page Logic may import `BrowserCameraProvider` from the shared Gramlot runtime and explicitly attach it to `page.dvc`. The provider and camera preview run in the window; the Worker continues to own page execution and upload operations. Capture requires a secure browser context and user permission.
 
 
-Worker upload qualification (2026-11-01): Chromium passes from a file-origin
-export, including attachments saved after their parent record. WebKit passes the
-same export served over HTTP, but file-origin upload fails with NotReadableError
-when its Worker reads the File. A native-only probe reproduces the problem; see
-[WebKit bug 258443](https://bugs.webkit.org/show_bug.cgi?id=258443). No alternate
-transfer protocol is implemented. Do not claim file-origin upload support on
-WebKit from the otherwise successful serverless tests.
-
+The older whole-file Worker failed to read a selected File in WebKit from
+`file://`. The current client reads blocks in the window. Qualify browser
+support with the actual file picker and transfer on each target platform.
 
 The following Chromium probes exercise real Worker transfers from file-origin
 exports. Run from the repository root after building the core collections:
 
 - `node serverless/scripts/verify_upload_browser.mjs PLAYWRIGHT`: bounded chunks,
   byte progress, per-file metadata and the reconciled outcome in one HTML file.
-- `node serverless/scripts/verify_upload_ui_browser.mjs PLAYWRIGHT GALLERY`: file
+- `node serverless/scripts/verify_upload_ui_browser.mjs PLAYWRIGHT`: file
   selection and manual upload through the shared widget in a directory export.
-- `node serverless/scripts/verify_upload_after_save_browser.mjs PLAYWRIGHT GALLERY`:
+- `node serverless/scripts/verify_upload_after_save_browser.mjs PLAYWRIGHT`:
   files stay queued until the record-save signal, then carry the record context
   separately from per-file metadata.
 
-`PLAYWRIGHT` is the absolute path to Playwright's module; `GALLERY` is the absolute
-path to the examples gallery module exporting `buildGallery`. These checks do not
+`PLAYWRIGHT` is the absolute path to Playwright's module. These checks do not
 claim WebKit file-origin upload support or enable a public HTTP upload endpoint.

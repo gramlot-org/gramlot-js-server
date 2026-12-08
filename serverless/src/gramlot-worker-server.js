@@ -54,19 +54,12 @@ export class GramlotWorkerServer extends GramlotServer {
                 const registered = await this.registerPage('/');
                 this.scope.postMessage({id, open: {...registered, capabilities: this.capabilities}});
             } else if (message.upload) {
-                const {pageId, transferId, authorization, file} = message.upload;
-                if (!(file instanceof Blob)) throw new TypeError('Upload must contain a File');
+                const {pageId, transferId, authorization, offset, block} = message.upload;
                 const transfer = this.admitUpload({pageId, transferId, authorization});
                 try {
-                    if (file.size !== transfer.size) throw new RangeError('Upload size does not match declaration');
-                    const chunkSize = 256 * 1024;
-                    for (let offset = 0; offset < file.size; offset += chunkSize) {
-                        const bytes = new Uint8Array(await file.slice(offset, offset + chunkSize).arrayBuffer());
-                        await transfer.write(bytes);
-                        this.uploads.touch(transferId, pageId, null);
-                        this.scope.postMessage({id, progress: offset + bytes.byteLength});
-                    }
-                    this.scope.postMessage({id, outcome:await transfer.finish()});
+                    const outcome = await transfer.block(offset, block);
+                    this.uploads.touch(transferId, pageId, null);
+                    this.scope.postMessage({id, outcome});
                 } catch (error) {
                     try { await transfer.abort(); } catch {}
                     throw error;

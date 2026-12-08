@@ -8,7 +8,6 @@ export class WorkerTransport {
         this.receive = ({data}) => {
             const request = this.pending.get(data.id);
             if (!request) return;
-            if ('progress' in data) { request.progress?.(data.progress); return; }
             if (data.error) request.reject(Object.assign(new Error(data.error.message), {name: data.error.name}));
             else request.resolve('text' in data ? data.text : 'outcome' in data ? data.outcome : data.open);
         };
@@ -22,15 +21,15 @@ export class WorkerTransport {
     open(signal) { return this.request({open: true}, signal); }
     /** Send the request envelope text; resolves with the response envelope text, as HttpTransport. */
     call(text, signal) { return this.request({text}, signal); }
-    /** Send one File to the Worker; progress counts bytes read by the target. */
-    upload(request, onProgress, signal) { return this.request({upload:request}, signal, onProgress); }
+    /** Send one binary block. The shared upload engine reports progress from confirmed offsets. */
+    upload(request, _onProgress, signal) { return this.request({upload:request}, signal); }
     /** The close message {pageId}, sent without waiting for an answer. */
     close(pageId) {
         if (this.closed) return;
         this.worker.postMessage({pageId});
     }
 
-    request(message, signal, progress = null) {
+    request(message, signal) {
         if (this.closed) return Promise.reject(new Error('Worker transport is disposed'));
         if (signal?.aborted) return Promise.reject(signal.reason);
         return new Promise((resolve, reject) => {
@@ -40,7 +39,7 @@ export class WorkerTransport {
                 signal?.removeEventListener('abort', abort);
                 callback(value);
             };
-            const request = {resolve: finish(resolve), reject: finish(reject), progress};
+            const request = {resolve: finish(resolve), reject: finish(reject)};
             const abort = () => request.reject(signal.reason);
             this.pending.set(id, request);
             signal?.addEventListener('abort', abort, {once: true});

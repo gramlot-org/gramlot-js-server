@@ -5,19 +5,16 @@ import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {buildDirectory} from '../src/build-directory.js';
-const [playwrightEntry, galleryEntry] = process.argv.slice(2);
-if (!playwrightEntry || !galleryEntry) throw new Error('Expected Playwright and examples gallery modules');
+const [playwrightEntry] = process.argv.slice(2);
+if (!playwrightEntry) throw new Error('Expected Playwright module');
 const {chromium} = await import(pathToFileURL(resolve(playwrightEntry)));
-const {buildGallery} = await import(pathToFileURL(resolve(galleryEntry)));
-const gallery = buildGallery(), collection = gallery.collections.find(item => item.name === 'uploads');
 const folder = await mkdtemp(join(tmpdir(), 'gramlot-worker-upload-after-save-'));
 let browser;
 try {
     const site = join(folder, 'site');
-    await buildDirectory({pages:{index:resolve('serverless/tests/fixtures/upload/after-save.js')}, output:site,
-        collections:[collection], assets:[{source:gallery.assets[collection.module].file, target:collection.module.slice(1)}]});
+    await buildDirectory({pages:{index:resolve('serverless/tests/fixtures/upload/after-save.js')}, output:site});
     browser = await chromium.launch({headless:true});
-    const page = await browser.newPage(), errors = [];
+    const page = await browser.newPage({offline:true}), errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(pathToFileURL(join(site, 'index.html')).href);
     await page.waitForFunction(() => globalThis.gramlot?.state === 'started');

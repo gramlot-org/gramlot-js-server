@@ -23,7 +23,7 @@ async function control(transport, pageId, name, params) {
     return fromTytx(await transport.call(toTytx({id:crypto.randomUUID(), pageId, contentType:'upload', name, params})));
 }
 
-test('Worker uploads bounded chunks with metadata, progress, single-use authorization and status', async () => {
+test('Worker checkpoints ordered blocks with metadata and refuses replay after completion', async () => {
     let seen;
     class Sink extends UploadTarget {
         constructor() { super({maxBytes:700000}); this.size = 0; this.chunks = []; }
@@ -45,13 +45,14 @@ test('Worker uploads bounded chunks with metadata, progress, single-use authoriz
         const prepared = await control(transport, pageId, 'prepare', {operation:'receive', metadata});
         assert.deepEqual(seen, metadata);
         const {transferId, authorization} = prepared.value;
-        const file = new Blob([new Uint8Array(metadata.size)]);
-        const progress = [];
-        const outcome = await transport.upload({pageId, transferId, authorization, file}, n => progress.push(n));
-        assert.deepEqual(progress, [262144,524288,600000]);
+        const send = (offset, size) => transport.upload({pageId, transferId, authorization, offset, block:new Uint8Array(size)});
+        assert.deepEqual(await send(0, 262144), {state:'pending', offset:262144});
+        assert.deepEqual((await control(transport, pageId, 'status', {transferId})).value, {state:'pending', offset:262144});
+        assert.deepEqual(await send(262144, 262144), {state:'pending', offset:524288});
+        const outcome = await send(524288, 75712);
         assert.deepEqual(outcome, {state:'completed', result:{size:600000, chunks:[262144,262144,75712], fields:{label:'example'}}});
         assert.deepEqual((await control(transport, pageId, 'status', {transferId})).value, outcome);
-        await assert.rejects(transport.upload({pageId, transferId, authorization, file}, () => {}), /authorization/);
+        await assert.rejects(send(524288, 75712), /authorization/);
     } finally { transport.dispose(); }
 });
 
@@ -73,8 +74,11 @@ test('Worker denies undeclared and protected operations and rejects mismatched s
         assert.equal((await control(transport, pageId, 'prepare', {operation:'missing', metadata})).error.code, 'not_found');
         assert.equal((await control(transport, pageId, 'prepare', {operation:'secure', metadata})).error.code, 'not_authenticated');
         const {transferId, authorization} = (await control(transport, pageId, 'prepare', {operation:'open', metadata})).value;
-        await assert.rejects(transport.upload({pageId, transferId, authorization, file:new Blob(['abc'])}, () => {}), /size/);
+        await assert.rejects(transport.upload({pageId, transferId, authorization, offset:0, block:new Uint8Array(3)}), /block length/);
         assert.deepEqual((await control(transport, pageId, 'status', {transferId})).value, {state:'unsaved'});
+        const empty = await control(transport, pageId, 'prepare', {operation:'open', metadata:{...metadata, size:0}});
+        const result = await transport.upload({pageId, ...empty.value, offset:0, block:new Uint8Array(0)});
+        assert.deepEqual(result, {state:'completed', result:null});
     } finally { transport.dispose(); }
 });
 
@@ -97,13 +101,15 @@ test('cancellation during a Worker write cleans up and never commits', async () 
         const {pageId} = await transport.open();
         const metadata = {name:'a', size:300000, mediaType:'', context:{}, fields:{}};
         const {transferId, authorization} = (await control(transport, pageId, 'prepare', {operation:'receive', metadata})).value;
-        const uploading = transport.upload({pageId, transferId, authorization, file:new Blob([new Uint8Array(metadata.size)])}, () => {});
+        const uploading = transport.upload({pageId, transferId, authorization, offset:0, block:new Uint8Array(262144)});
         await writing;
         const cancel = control(transport, pageId, 'cancel', {transferId});
         await new Promise(resolve => setImmediate(resolve));
         release();
         assert.deepEqual((await cancel).value, {state:'unsaved'});
-        await assert.rejects(uploading, /writable/);
+        assert.deepEqual(await uploading, {state:'pending', offset:262144});
+        await assert.rejects(transport.upload({pageId, transferId, authorization, offset:262144,
+            block:new Uint8Array(37856)}), /authorization/);
         assert.deepEqual((await control(transport, pageId, 'status', {transferId})).value, {state:'unsaved'});
         assert.deepEqual(calls, ['write','abort']);
     } finally { release(); transport.dispose(); }
