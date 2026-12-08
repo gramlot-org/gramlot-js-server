@@ -8,7 +8,7 @@ import {NAME_SYNTAX, NameSyntax} from '@gramlot/gramlot/server';
 import {GramlotWorkerServer} from '../src/gramlot-worker-server.js';
 import {WorkerServerAdapter} from '../src/worker-server-adapter.js';
 import {WorkerTransport} from '../src/worker-transport.js';
-import {Gramlot, ServerAdapter} from '@gramlot/gramlot';
+import {Gramlot, ServerAdapter, getUuid} from '@gramlot/gramlot';
 import {files, libraries, mount, records} from './standard-collections.js';
 import {mount as mountPage} from '../src/standalone.js';
 
@@ -349,11 +349,12 @@ test('GC-230 §205: the envelope part of the conformance list (items 10, 12-16) 
     const {transport, server} = channel(Contract);
     const {pageId, capabilities} = await transport.open();
     assert.deepEqual(capabilities, ['upload']);
+    assert.match(pageId, /^Z[0-9A-Za-z]{21}$/);
     // 10 · source/main: an envelope echoing id and contentType, the fragment document as a string.
     assert.equal(typeof (await call(transport, pageId, 'source', 'main')).value, 'string');
     // 12 · outcomes of an unknown page, fragment and endpoint, and of data/main.
     const code = async (...args) => (await call(transport, ...args)).error?.code;
-    assert.equal(await code('0'.repeat(32), 'source', 'main'), 'page_expired');
+    assert.equal(await code(getUuid(), 'source', 'main'), 'page_expired');
     assert.equal(await code(pageId, 'source', 'gramlot_conformance_missing'), 'not_found');
     assert.equal(await code(pageId, 'data', 'gramlot_conformance_missing'), 'not_found');
     assert.equal(await code(pageId, 'data', 'main'), 'not_found');
