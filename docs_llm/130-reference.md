@@ -97,19 +97,20 @@ EXECUTABLE TEXT [METHOD] [ENGINE]`; `verify_inline_browser.mjs HTML PLAYWRIGHT
 
 Block ID: **GS-130-030**.
 
-`gramlot-serverless gallery OUTPUT [--catalog CATALOG.json PAGES]...`: the
-gramlot-examples gallery as a directory from disk; `index.html` + `<key>/index.html`;
-every family of the common `catalog.json` + `serverless-02` (`npm create @gramlot page`) + each `--catalog`. Prints `Built <output>: the gallery and <n> examples; open
-index.html`. Rules of `buildDirectory` (a previous gallery is replaced); export size depends
-on the installed examples and runtime, with one Worker per route. Missing examples package → `The gallery needs
-@gramlot/gramlot-examples: …`.
+`gramlot-serverless gallery OUTPUT [--catalog CATALOG.json PAGES]...` builds a directory.
+Open `OUTPUT/index.html` directly from disk. Keep the directory together.
+The default menu opens Base, Tutorial, Chart and Documentation. Advanced needs hosted
+services. Registration form and additional environment catalogues appear in Base.
+An explicit common catalogue replaces the default set. As with `buildDirectory`,
+a previous export at the destination is replaced.
 
-Setup quick starts remain in the server README and tutorials; the gallery does
-not include their sections or routes. Registration form remains an application
-example in the standalone gallery.
-
-
-The staged gallery keeps lesson descriptions and supplies galleryUrls mapping route keys to relative HTML files. The carousel uses this map for lazy full-size and thumbnail frames, both from disk and under a static-host prefix.
+Each index holds its navigation Bag. Every lesson has its own Worker, relative URL
+and embedded resources. The Page runs `main` on a bare URL. `?wrapper=data`
+applies the lesson's initial TYTX. `?wrapper=data,gallery` also builds Example,
+Explanation and read-only Code. The Worker needs no filesystem. The browser loads
+the gallery proxy and the lesson's automatic companion. Stack and Gallery tray
+select the data-only wrapper. The build includes source texts in the exported
+files, so only export examples intended for the reader.
 
 <a id="gs-130-035"></a>
 

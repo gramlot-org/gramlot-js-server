@@ -36,7 +36,7 @@ try {
         if (positionals.length !== 2 || values.output) throw new Error(usage);
         const {buildStaticGallery} = await import('./gallery.js');
         const result = await buildStaticGallery({output: positionals[1], catalogs: pairs});
-        console.log(`Built ${result.output}: the gallery and ${result.routes.length - 1} examples; open index.html`);
+        console.log(`Built ${result.output}: ${result.routes.length} pages including the gallery indexes; open index.html`);
     } else {
         if (pairs.length) throw new Error(usage);
         if (positionals.length !== 2 || positionals[0] !== 'build' || !values.output) throw new Error(usage);

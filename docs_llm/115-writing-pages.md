@@ -34,7 +34,7 @@ js-server.
 
 Block ID: **GS-115-010**.
 
-`Logic` of the automatic JavaScript file (`Page.js_auto_requires`, default `'{page}_aux'` → `<name>_aux.js`;
+The browser companion can register proxies with `gramlot.addProxy` and optionally export `Logic` (`Page.js_auto_requires`, default `'{page}_aux'` → `<name>_aux.js`;
 `''` → none); a `Logic` export of the page module is ignored; no `<name>_aux.js` → no logic methods. Not a
 string → `InvalidResourceName` `Page.js_auto_requires must be a string`; two names →
 `Page.js_auto_requires names one file`. Root group: `func: 'greeting'`; formula `method(kwargs)`, controller

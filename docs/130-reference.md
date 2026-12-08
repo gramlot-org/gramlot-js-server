@@ -146,30 +146,20 @@ Block ID: **GS-130-025**.
 
 Block ID: **GS-130-030**.
 
-```sh
-gramlot-serverless gallery OUTPUT [--catalog CATALOG.json PAGES]...
-```
+`gramlot-serverless gallery OUTPUT [--catalog CATALOG.json PAGES]...` builds a directory.
+Open `OUTPUT/index.html` directly from disk. Keep the directory together.
+The default menu opens Base, Tutorial, Chart and Documentation. Advanced needs hosted
+services. Registration form and additional environment catalogues appear in Base.
+An explicit common catalogue replaces the default set. As with `buildDirectory`,
+a previous export at the destination is replaced.
 
-writes the gallery of `@gramlot/gramlot-examples` as a directory that opens from
-disk: `OUTPUT/index.html` is the gallery page, each example is the route
-`<key>/` (`OUTPUT/<key>/index.html`). It holds every family of the common
-`catalog.json` of the installed examples package, the registration-form example (`serverless-02`, the page
-of `npm create @gramlot page`) and the families of
-each `--catalog`. The command prints `Built <output>: the gallery and <n> examples;
-open index.html`.
-
-The gallery page is the browser-safe `GalleryPage` of gramlot-examples with its
-texts and descriptions as data; each example extends its page with the gallery frame script, links
-its stylesheet and takes the `Logic` of its page module when it exports one; an example without `Logic` has no companion. The staged example class also receives galleryUrls, a map from route keys to relative HTML files. The carousel uses this map for its nested frames, so the same selection works from disk and under a static-host prefix. The directory follows the
-rules of `buildDirectory`: a previous gallery at `OUTPUT` is replaced. The export includes the common catalogue and Registration form; its size
-depends on the installed examples and runtime, since every route holds its Worker. Without
-`@gramlot/gramlot-examples` the command answers `The gallery needs
-@gramlot/gramlot-examples: npm install @gramlot/gramlot-examples`.
-
-Setup quick starts remain in the server README and tutorials; the gallery does
-not include their sections or routes. Registration form remains an application
-example in the standalone gallery.
-
+Each index holds its navigation Bag. Every lesson has its own Worker, relative URL
+and embedded resources. The Page runs `main` on a bare URL. `?wrapper=data`
+applies the lesson's initial TYTX. `?wrapper=data,gallery` also builds Example,
+Explanation and read-only Code. The Worker needs no filesystem. The browser loads
+the gallery proxy and the lesson's automatic companion. Stack and Gallery tray
+select the data-only wrapper. The build includes source texts in the exported
+files, so only export examples intended for the reader.
 
 <a id="gs-130-035"></a>
 

@@ -133,10 +133,10 @@ new GramlotWorkerServer(Page, ${JSON.stringify({logic, stylesheet, inlineCss, co
     return {text: result.outputFiles[0].text, metafile: result.metafile};
 }
 
-/** The Logic export of the logic module as one ES module, imported by the window only. */
+/** Bundle the automatic browser file without executing it in Node. It can register proxies and export Logic. */
 export async function logicBundle(logic, options) {
     return (await bundle({...options, format: 'esm', plugins: [windowCore, absentPackagePlugin, libraryPlugin], stdin: {
         resolveDir: dirname(logic.file),
-        contents: `export {Logic} from ${JSON.stringify(logic.file)};`,
+        contents: `export * from ${JSON.stringify(logic.file)};`,
     }})).outputFiles[0].text;
 }

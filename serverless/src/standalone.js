@@ -68,6 +68,8 @@ export async function mount({workerUrl, modules = {}, element = null, rootId = '
             if (!Object.hasOwn(modules, url)) throw new TypeError(`Standalone library not provided: ${url}`);
             imports[`@gramlot/libraries/${name}`] = modules[url];
         }
+        const inspector = '@gramlot/gramlot/tools/inspector';
+        if (Object.hasOwn(modules, inspector)) imports[inspector] = modules[inspector];
         if (Object.keys(imports).length) {
             const map = document.createElement('script');
             if (nonce !== null) map.nonce = nonce;

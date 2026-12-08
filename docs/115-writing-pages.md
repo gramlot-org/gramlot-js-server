@@ -50,7 +50,7 @@ Block ID: **GS-115-010**.
 
 The page logic is in the automatic JavaScript file of the page, which
 `Page.js_auto_requires` names. The default is `'{page}_aux'`: the module
-`<name>_aux.js` beside `<name>.js`, which exports `Logic`. A `Logic` export of the
+`<name>_aux.js` beside `<name>.js`, which can register proxies with `gramlot.addProxy` and optionally export `Logic`. A `Logic` export of the
 page module is not the page logic and is ignored. A page with no `<name>_aux.js`
 has no logic methods. `static js_auto_requires = ''` loads no automatic file. A
 value that is not a string fails the build with `InvalidResourceName`

@@ -23,6 +23,10 @@ const workerOptions = {
 const routePattern = /^[a-z0-9][a-z0-9_-]*$/;
 const targetPattern = /^[A-Za-z0-9._/-]+$/;
 
+export function checkRoute(route) {
+    if (!route.split('/').every(segment => routePattern.test(segment))) throw new TypeError(`Invalid route identifier: ${route}`);
+}
+
 function checkTarget(target) {
     if (typeof target !== 'string' || !targetPattern.test(target) ||
         target.startsWith('/') || target.split('/').some(part => !part || part === '.' || part === '..')) {
@@ -45,7 +49,7 @@ function validate({pages, output, assets}) {
         throw new TypeError('pages must include an index route');
     }
     for (const [route, page] of entries) {
-        if (!route.split('/').every(segment => routePattern.test(segment))) throw new TypeError(`Invalid route identifier: ${route}`);
+        checkRoute(route);
         if (typeof page !== 'string' || !isAbsolute(page) || !['.js', '.mjs'].includes(extname(page))) {
             throw new TypeError(`Page for ${route} must be an absolute .js or .mjs file`);
         }
@@ -100,7 +104,7 @@ async function missing(path) {
 function documentFor(route, PageClass) {
     const relativeRoot = route === 'index' ? './' : '../'.repeat(route.split('/').length);
     const document = new HtmlBuilder();
-    const html = document.root.html({lang: 'en'});
+    const html = document.root.html({lang: 'en', 'data-gramlot-theme-root': relativeRoot + 'themes/'});
     const head = html.head();
     head.meta({charset: 'utf-8'});
     head.meta({name: 'viewport', content: 'width=device-width,initial-scale=1'});
@@ -132,7 +136,7 @@ function bootstrapFor(worker, modules, route, collectionUrls, libraryUrls, insta
     GramlotStandalone.mount({workerUrl, modules, assetRoot: new URL(${JSON.stringify(relativeRoot)}, document.baseURI).href})
         .then(app => { globalThis.gramlot = app; })
         .catch(error => { console.error(error); })
-        // A library loads on first use, after the start: its module stays available for the life of the page.
+        // Keep lazy modules and their imports available for the life of the page.
         .finally(() => { for (const url of [workerUrl, ...Object.entries(modules).filter(([key]) => !libraries.includes(key)).map(([, url]) => url)]) URL.revokeObjectURL(url); });
 })();`;
 }
@@ -231,7 +235,9 @@ export async function buildDirectory({pages, output, assets = [], collections = 
         }
         // Collection code (including optional WASM engines) is shared by every route.
         // A classic script keeps file-origin exports independent of module fetch.
-        const collectionModules = {};
+        // DevHandler imports this tool by name on first use. Share its source across all routes.
+        const inspector = '@gramlot/gramlot/tools/inspector';
+        const collectionModules = {[inspector]: await logicBundle({file:fromBrowser.resolve(inspector)}, workerOptions)};
         for (const collection of declared) {
             const {module}=collection;
             const asset = copies.find(item => '/' + item.target === module);
@@ -256,7 +262,10 @@ export async function buildDirectory({pages, output, assets = [], collections = 
             const PageClass = loaded[route].module.Page;
             const pageCollections = registry.pageCollections(PageClass);
             const collectionUrls = pageCollections.map(item => item.module);
-            const libraryUrls = Object.values(registry.libraryModules(pageCollections));
+            // The inspector imports layout and tree when the user opens it, after bootstrap.
+            const inspectorImports = pageCollections.filter(item => ['layout', 'tree'].includes(item.name));
+            const libraryUrls = [inspector, ...inspectorImports.map(item => item.module),
+                ...Object.values(registry.libraryModules(pageCollections))];
             const installable = route === 'index' && PageClass.installable === true;
             await writeFile(join(stage, 'assets/workers', `${route}.js`),
                 bootstrapFor(worker, modules, route, collectionUrls, libraryUrls, installable));
