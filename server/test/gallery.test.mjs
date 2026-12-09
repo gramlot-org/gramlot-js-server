@@ -58,10 +58,11 @@ test('the gallery stages one route per example under the mount prefix', async ()
         }
         assert.equal((await get('/js/pages/02-binding/02-editing/03-forms.css')).status, 200);
         const aux = await get('/js/pages/03-controllers/01-logic/03-named_logic_aux.js');
-        assert.equal(await aux.text(), 'export * from "/js/pages/03-controllers/01-logic/03-named_logic.js";\n');
-        const logic = await get('/js/pages/03-controllers/01-logic/03-named_logic.js');
-        assert.ok(logic.headers.get('content-type').startsWith('text/javascript'));
-        assert.match(await logic.text(), /export class Logic/);
+        assert.match(aux.headers.get('content-type'), /^text\/javascript/);
+        assert.match(await aux.text(), /gramlot\.addProxy\('logic',/);
+        const lesson = await get('/js/pages/03-controllers/01-logic/03-named_logic.js');
+        assert.match(lesson.headers.get('content-type'), /^text\/plain/);
+        assert.match(await lesson.text(), /export class Page extends GalleryPage/);
         assert.equal((await get('/js/pages/03-controllers/01-logic/03-named_logic.md')).headers.get('content-type'), 'text/plain');
         for (const path of ['/js/gallery/dist/gallery.js', '/js/gallery/dist/frame.js', '/js/gallery/gallery.css',
             '/js/assets/branding/svg/gramlot-horizontal-primary.svg', '/js/themes/gramlot-base/theme.css', '/js/assets/gramlot.js']) {

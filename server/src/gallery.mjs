@@ -49,7 +49,7 @@ export class Page extends Gallery {
     for (const [routeKey, {page, data, stylesheet, logic, presentation, url: key}] of Object.entries(routes)) {
         if (routeKey === 'index') continue;
         await mkdir(dirname(join(folder, `${key}.js`)), {recursive:true});
-        const codeEditor = routeKey === 'visual_source' && editorJavaScript !== null;
+        const codeEditor = key === 'pages/07-tools/02-visual_source' && editorJavaScript !== null;
         const fileMap = codeEditor ? JSON.stringify({page:resolve(editorJavaScript)}) : null;
         await writeFile(join(folder, `${key}.js`), `import {Page as Example} from ${JSON.stringify(pathToFileURL(page).href)};
 ${codeEditor ? `import {VisualEditorDocuments} from ${JSON.stringify(new URL('./visual-editor.mjs', import.meta.url).href)};` : ''}

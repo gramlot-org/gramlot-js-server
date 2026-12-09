@@ -15,9 +15,7 @@ class TestServer extends GramlotServer {
 const STRICT_CSP = "script-src 'nonce-{nonce}'; object-src 'none'; base-uri 'none'";
 const PERMISSIVE_CSP = "script-src 'nonce-{nonce}' 'unsafe-eval'; object-src 'none'; base-uri 'none'";
 const MOUNT = '/app';
-// A page module with Page and Logic (the core's avvio fixture) and an inline page. The folder is
-// inside the package, so the module resolves @gramlot/gramlot/page in Node; the browser resolves
-// it through the import map of the bootstrap.
+// Keep the page and its browser Logic companion inside the package for module resolution.
 const pageModule = import.meta.resolve('@gramlot/gramlot/page');
 const pages = await mkdtemp(join(fileURLToPath(new URL('./', import.meta.url)), '.browser-'));
 await writeFile(join(pages, 'avvio.js'), `import {Page as BasePage} from '@gramlot/gramlot/page';
@@ -29,7 +27,8 @@ export class Page extends BasePage {
         root.dataSetter({destination_path: 'base', value: 'ok'});
     }
 }
-export class Logic {
+`);
+await writeFile(join(pages, 'avvio_aux.js'), `export class Logic {
     prepara(kwargs) {
         globalThis.gramlotSentinel = (globalThis.gramlotSentinel ?? 0) + 1;
         return kwargs.base + ': ' + kwargs._reason;
