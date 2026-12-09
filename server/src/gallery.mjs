@@ -44,7 +44,7 @@ export class Page extends Gallery {
     static logoUrl = ${JSON.stringify(`${prefix}/assets/branding/svg/gramlot-horizontal-primary.svg`)};
 }
 `);
-    await writeFile(join(folder, 'index_aux.js'), `export {Logic} from ${JSON.stringify(`${prefix}/gallery/dist/gallery.js`)};\n`);
+    await writeFile(join(folder, 'index_aux.js'), "export {IndexLogic as Logic} from '@gramlot/gramlot/page';\n");
     const galleryUrls = Object.fromEntries(Object.entries(routes).filter(([key]) => key !== 'index').map(([key, route]) => [key, `${prefix}/${route.url}`]));
     for (const [routeKey, {page, data, stylesheet, logic, presentation, url: key}] of Object.entries(routes)) {
         if (routeKey === 'index') continue;

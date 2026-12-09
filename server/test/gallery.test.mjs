@@ -15,6 +15,8 @@ test('the gallery stages one route per example under the mount prefix', async ()
     const get = path => fetch(app.url + path);
     try {
         assert.equal(app.galleryUrl, `${app.url}/js/`);
+        assert.equal(readFileSync(join(app.pages, 'index_aux.js'), 'utf8'),
+            "export {IndexLogic as Logic} from '@gramlot/gramlot/page';\n");
         const framed = readFileSync(`${app.pages}/pages/00-html_svg/01-html_basics/01-hello_world.js`, 'utf8');
         const full = readFileSync(`${app.pages}/pages/05-grid/13_editing.js`, 'utf8');
         assert.ok(framed.includes("super.main(root.main({class: 'example-page stack'}), ...args)"));
