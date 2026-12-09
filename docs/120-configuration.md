@@ -79,7 +79,7 @@ Block ID: **GS-120-015**.
 
 ```text
 default-src 'none'; script-src 'sha256-<hash of the runtime script>' 'unsafe-eval' blob:;
-worker-src blob:; style-src 'unsafe-inline'; img-src data: blob:;
+worker-src blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:;
 connect-src *; base-uri 'none'; form-action 'none'
 ```
 
@@ -95,6 +95,7 @@ connect-src *; base-uri 'none'; form-action 'none'
 - Styles: `<style>` elements and `style` attributes (`'unsafe-inline'` for
   styles only); the build writes `Page.css` and `<name>.css` as `<style>`.
   Images: `data:` and `blob:` URLs only.
+- Fonts must be embedded as `data:` URLs. The browser can load them offline.
 - Connections are open (`connect-src *`): `fetch`, `XMLHttpRequest` and WebSocket
   work from the document, until a page can declare its own policy.
 

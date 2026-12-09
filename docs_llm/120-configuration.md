@@ -52,7 +52,7 @@ Block ID: **GS-120-015**.
 
 ```text
 default-src 'none'; script-src 'sha256-<hash of the runtime script>' 'unsafe-eval' blob:;
-worker-src blob:; style-src 'unsafe-inline'; img-src data: blob:;
+worker-src blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:;
 connect-src *; base-uri 'none'; form-action 'none'
 ```
 
@@ -61,6 +61,7 @@ checked by `serverless/scripts/verify_worker_sentinel_browser.mjs`); `blob:` for
 logic module; no `'unsafe-inline'`; `'unsafe-eval'` compiles the inline code of the Source
 received from the Worker: named logic and inline code run; code written later is refused
 ([Troubleshooting](140-troubleshooting.md)); `<style>` (from `Page.css`, `<name>.css`) and `style` attributes; `data:`/`blob:` images;
+fonts embedded as `data:` URLs only;
 connections open (`connect-src *`) until a page can declare its own policy. Only
 profile; not an option of `build`.
 

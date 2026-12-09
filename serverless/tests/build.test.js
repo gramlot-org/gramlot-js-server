@@ -31,6 +31,8 @@ export class Page extends BasePage {
     assert.match(html, /worker-src blob:/);
     assert.match(html, /connect-src \*;/);
     assert.match(html, /<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src /);
+    const policy = html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
+    assert.deepEqual(policy.split('; ').filter(rule => rule.startsWith('font-src')), ['font-src data:']);
     const scriptSrc = html.match(/script-src ([^;]+);/)[1];
     assert.doesNotMatch(scriptSrc, /unsafe-inline/);
     const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(match => match[1]);
