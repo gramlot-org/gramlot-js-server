@@ -72,7 +72,7 @@ The repository is an npm workspace with three packages:
 - Offline builds reject `dataRpc` and server resolvers. Only `application_data`
   crosses the JSON boundary through a typed Bag codec.
 - The single-file profile writes its CSP as `<meta>` (script hash, `blob:`,
-  `'unsafe-eval'`, `connect-src *`, styles inline only, no `'unsafe-inline'` for
+  `'unsafe-eval'`, `connect-src *`, `font-src data:`, styles inline only, no `'unsafe-inline'` for
   scripts); the directory profile writes no CSP.
 - The page logic is the `Logic` export of the automatic JavaScript file of the page.
   `Page.js_auto_requires` names it: `<name>_aux.js` beside `<name>.js` for `Page`. A `Logic`
