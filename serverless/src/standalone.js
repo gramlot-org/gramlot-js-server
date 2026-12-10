@@ -55,7 +55,7 @@ export async function mount({workerUrl, modules = {}, element = null, rootId = '
     const abort = () => transport.dispose(signal.reason);
     signal?.addEventListener('abort', abort, {once: true});
     try {
-        const {pageId, title, resources, capabilities, nameSyntax, locale, timeZone, devices} = await transport.open(signal);
+        const {pageId, title, resources, capabilities, nameSyntax, locale, timeZone} = await transport.open(signal);
         document.title = title;
         // Preserve the same declared dependency imports as hosted pages. The
         // module URLs are the verified derived blobs supplied by the exporter.
@@ -76,7 +76,7 @@ export async function mount({workerUrl, modules = {}, element = null, rootId = '
             map.type = 'importmap'; map.textContent = JSON.stringify({imports});
             document.head.append(map);
         }
-        const bootstrap = new WorkerBootstrap({document, transport, config: {pageId, element, rootId, capabilities, nameSyntax, locale, timeZone, devices}, resources: {
+        const bootstrap = new WorkerBootstrap({document, transport, config: {pageId, element, rootId, capabilities, nameSyntax, locale, timeZone}, resources: {
             css: resources.css.map(href => styleUrl(href, root)),
             collections: (resources.collections ?? []).map(record => {
                 const {url} = record;
