@@ -14,6 +14,9 @@ Block ID: **GN-130-005**.
 | `@gramlot/gramlot-js-server/bun` | `startServer(options)`, `startSite(applications, options)` | Bun, `Bun.serve`; throws `The Bun host requires Bun` elsewhere |
 | `@gramlot/gramlot-js-server/storage` | `Storage`, `StorageNode` | Node.js and Bun |
 | `@gramlot/gramlot-js-server/visual-editor` | `VisualEditorDocuments` | Node.js and Bun |
+| `@gramlot/gramlot-js-server/db/asqueel` | `AsqueelSelect` | Node.js and Bun |
+| `@gramlot/gramlot-js-server/db/asqueel-relations` | `AsqueelRelations`, `relationTree`, `relationLevel` | Node.js and Bun |
+| `@gramlot/gramlot-js-server/gallery/base/asqueel` | `openInvoiceSelectors()` | Node.js, PostgreSQL |
 
 The two host modules also export `Application`, `Site`, `createApplication`,
 `createSite` and `siteApplications` (section 035).
@@ -27,6 +30,16 @@ resolve the same copy of the core, or `instanceof Page` fails
 Only `startGallery` and `stage` of `src/gallery.mjs` need it; that module is not in the package `exports`.
 `stage(folder, catalogs, prefix)` writes the pages of a gallery into a folder and returns its assets.
 A host that serves several galleries in one application stages each one with its own prefix.
+
+`@asqueel/asqueel-js` is an optional peer dependency. Only the `db` and `gallery/base` modules need it.
+`AsqueelSelect(database)` serves `dbSelect` and `dbComboBox` from the model queries of one Asqueel JS
+database. `register(name, table, options)` declares a selection; `select(parameters)` answers a request.
+The Python counterpart is `gramlot_py_server.db.asqueel`.
+`AsqueelRelations` is a page base with the `relation_tree` endpoint. It shows the columns and the relations of
+the model of `this.database`, from the root tables in `static relationRoots`. `relationTree(parent, options)`
+composes the tree. `openInvoiceSelectors()` opens the invoices database of the galleries read-only. It reads the
+PostgreSQL environment; without `PGDATABASE` it opens `gramlot_base_asqueel`. It returns `selectors`, `queries`
+and `close`.
 
 <a id="gn-130-010"></a>
 
