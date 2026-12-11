@@ -24,7 +24,9 @@ resolve the same copy of the core, or `instanceof Page` fails
 `GramlotServer` and `GramlotFileServer` are the core's: `@gramlot/gramlot/page` and
 `@gramlot/gramlot/server`. The package installs no command.
 `@gramlot/gramlot-examples` is an optional peer dependency.
-Only `startGallery` of `src/gallery.mjs` needs it; that module is not in the package `exports`.
+Only `startGallery` and `stage` of `src/gallery.mjs` need it; that module is not in the package `exports`.
+`stage(folder, catalogs, prefix)` writes the pages of a gallery into a folder and returns its assets.
+A host that serves several galleries in one application stages each one with its own prefix.
 
 <a id="gn-130-010"></a>
 
