@@ -6,7 +6,7 @@ import {mkdtemp, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
-import {startGallery} from '../src/gallery.mjs';
+import {stage, startGallery} from '../src/gallery.mjs';
 
 const runtime = globalThis.Bun ? 'bun' : 'node';
 
@@ -111,5 +111,23 @@ test('the companion of an example re-exports every name of its module: valid wit
 test('neither runtime ships a setup quick-start catalogue', () => {
     for (const name of ['node', 'bun']) {
         assert.equal(existsSync(new URL(`../gallery/${name}/catalog.json`, import.meta.url)), false);
+    }
+});
+
+test('stage writes a gallery into a folder of an application with its own prefix', async () => {
+    const folder = await mkdtemp(join(tmpdir(), 'gramlot-stage-'));
+    try {
+        const assets = await stage(folder, [], '/one', '/downloads/gallery.zip', {runtime});
+        const index = readFileSync(join(folder, 'index.js'), 'utf8');
+        assert.ok(index.includes('logoUrl = "/one/assets/branding/svg/gramlot-horizontal-primary.svg"'));
+        assert.match(index, /serverlessDownloadUrl = "\/downloads\/gallery.zip"/);
+        const lesson = readFileSync(join(folder, 'pages/00-html_svg/01-html_basics/01-hello_world.js'), 'utf8');
+        assert.ok(lesson.includes('root.script({src: "/one/gallery/dist/frame.js"})'));
+        // The asset URLs do not carry the prefix: the host adds it.
+        assert.ok(Object.hasOwn(assets, '/gallery/dist/frame.js'));
+        assert.ok(Object.keys(assets).every(url => !url.startsWith('/one/')));
+        await assert.rejects(stage(folder, [], '', null, {runtime: 'deno'}), /Unknown runtime: deno/);
+    } finally {
+        await rm(folder, {recursive: true, force: true});
     }
 });

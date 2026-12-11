@@ -30,12 +30,22 @@ function runtimeCatalog(runtime) {
     return existsSync(catalog) ? [[catalog, join(folder, 'pages')]] : [];
 }
 
-/** Stage one page module per route in folder: the gallery for index, and for each example a
+/** Write the pages of the gallery into folder; return the assets to serve. The Python counterpart is
+ * `stage` of gramlot_py_server/gallery. The gallery shows the common families, the catalogue of this
+ * package for runtime and catalogs ([catalog.json, pages folder] pairs). prefix is the start of every
+ * URL that the pages write: `''` or `/<segments>`. The asset URLs do not carry it.
+ *
+ * The function writes one page module per route: the gallery for index, and for each example a
  * subclass that appends frame.js, its stylesheet <key>.css and <key>_aux.js, which re-exports every
  * name of the logic module from its URL (`export *`): Logic when the module exports it, no Logic when it
- * does not, as the core allows. Returns the assets, with each logic module as JavaScript. */
-async function stage(folder, {buildGallery, galleryPage}, catalogs, prefix, serverlessDownloadUrl, editorJavaScript, remoteEdit) {
-    const {routes, assets} = buildGallery({catalogs});
+ * does not, as the core allows. The assets give each logic module as JavaScript. A host that serves
+ * several galleries in one application stages each one in its own folder, with its own prefix. */
+export async function stage(folder, catalogs, prefix, serverlessDownloadUrl = null,
+                            {runtime = 'node', remoteEdit = false, editorJavaScript = null} = {}) {
+    if (!Object.hasOwn(RUNTIMES, runtime)) throw new TypeError(`Unknown runtime: ${runtime}`);
+    if (editorJavaScript !== null) await new VisualEditorDocuments({files:{page:editorJavaScript}, remoteEdit}).document('page');
+    const {buildGallery, galleryPage} = await examplesPackage();
+    const {routes, assets} = buildGallery({catalogs: [...runtimeCatalog(runtime), ...catalogs]});
     const urlOf = Object.fromEntries(Object.entries(assets).map(([url, {file}]) => [file, url]));
     await writeFile(join(folder, 'index.js'), `import {Page as Gallery} from ${JSON.stringify(pathToFileURL(galleryPage).href)};
 export class Page extends Gallery {
@@ -79,17 +89,17 @@ export class Page extends Example {
 }
 
 /** Serve the gallery: the common families, the catalogue of this package for the runtime and
- * catalogs ([catalog.json, pages folder] pairs). mountPath is the prefix of every URL. */
+ * catalogs ([catalog.json, pages folder] pairs). mountPath is the prefix of every URL. The pages come
+ * from `stage`, in a temporary folder. */
 export async function startGallery({runtime = 'node', catalogs = [], mountPath = '', serverlessDownloadUrl = null, editorJavaScript = null, remoteEdit = false, ...options} = {}) {
     if (!Object.hasOwn(RUNTIMES, runtime)) throw new TypeError(`Unknown runtime: ${runtime}`);
-    if (editorJavaScript !== null) await new VisualEditorDocuments({files:{page:editorJavaScript}, remoteEdit}).document('page');
     const examples = await examplesPackage();
     const {startServer} = await import(RUNTIMES[runtime]);
     const trimmed = mountPath.replace(/^\/+|\/+$/g, '');
     const prefix = trimmed ? `/${trimmed}` : '';
     const pages = await mkdtemp(join(tmpdir(), 'gramlot-gallery-'));
     try {
-        const assets = await stage(pages, examples, [...runtimeCatalog(runtime), ...catalogs], prefix, serverlessDownloadUrl, editorJavaScript, remoteEdit);
+        const assets = await stage(pages, catalogs, prefix, serverlessDownloadUrl, {runtime, remoteEdit, editorJavaScript});
         const app = await startServer({...options, pages, mountPath: prefix, assets,
             collections: [...examples.collections, ...(options.collections ?? [])]});
         return {...app, pages, url: app.url, galleryUrl: `${app.url}${prefix}/`,
