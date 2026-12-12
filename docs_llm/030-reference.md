@@ -90,8 +90,10 @@ not in the gallery. Prints `Gramlot gallery (node):
 (`gramlot: bun is not on PATH`); missing examples package → `The gallery needs
 @gramlot/gramlot-examples: …`. gramlot-py-server installs a Python `gramlot` too: run
 this one through `npx gramlot` or `node_modules/.bin`, the Python one inside its
-virtual environment. Staging in a temporary folder (GE-010 §025); checked
-by `server/test/verify_gallery_browser.mjs`.
+virtual environment. Node accepts `--websocket` for the PageStore channel. Gallery
+staging preserves each PageStore export and generates browser companions only for
+examples with Logic in the page or a companion. See GE-010 §025 and
+`server/test/verify_gallery_browser.mjs`.
 
 Setup quick starts remain in the server README and tutorials; the gallery does
 not include their sections or routes. Registration form remains an application
@@ -121,3 +123,15 @@ navigation, iframe tabs and configurable frame regions. See the
 Install using HTTPS or localhost and keep the Node server running. The gallery
 Settings panel explains browser installation and exposes the native prompt when offered.
 Safari on macOS Sonoma or later uses File → Add to Dock. No offline cache is added.
+
+<a id="gn-130-035"></a>
+
+## 035 · Asqueel database selectors
+
+Block ID: **GN-130-035**.
+
+`DatabaseSelectors` from `@gramlot/gramlot/db` extends `Page`. Its registered `dbSelect(parameters)` endpoint delegates to `this.database.select(parameters)` and rejects `where`. The host configures the service. `dbSelect` writes a record identity. `dbComboBox` accepts free text.
+
+`AsqueelSelect` from `@gramlot/gramlot-js-server/db/asqueel` takes `model.queries(adapter)`. Chain `register(name, table, {identifier, caption, columns, order_by, conditions})`; the last three properties default to empty lists. Request exactly one of `_querystring` and `_id`. Caption and ordering must refer to exposed fields. Ordinary visible and hidden projections are registered fields. Auxiliary projections may use model relation paths. Search prefers prefix matches before substring matches. Bind equality conditions as `$field=:field` for registered condition fields. Hard conditions recheck an existing identity and report an eligibility error without discarding it. Boolean `weakCondition` makes the condition a search preference. Return `rows`, `identifier`, `caption`, plus `columns` and `headers` for auxiliary projections.
+
+The server-only `openInvoiceSelectors()` from `@gramlot/gramlot-js-server/gallery/base/asqueel` returns `{selectors, close}` for the local Invoice demo. Requires an Asqueel JS PostgreSQL adapter and read-only access to `gramlot_base_asqueel`. Call `close()` on shutdown.

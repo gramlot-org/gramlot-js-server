@@ -168,3 +168,24 @@ not mutate application classes shared with another host. Explicit extra page
 collections still accumulate. The gallery supplies its environment selection.
 Component definitions load at bootstrap; external editor/compiler engines use
 verified dynamic module files and load only on first use on HTTP hosts.
+
+<a id="gn-115-040"></a>
+
+## 040 · Asqueel model tree
+
+Block ID: **GN-115-040**.
+
+Use the model tree when a user needs to discover fields and the relations between tables.
+A page extends `AsqueelRelations` from `@gramlot/gramlot-js-server/db/asqueel-relations`
+and lists its permitted entry tables in `static relationRoots`. Give its instances the
+Asqueel queries service as `database`. The service provides the resolved model.
+In `main`, the same module's `relationTree(pane, {datapath:'model', table:'invc.customer'})`
+builds the native tree. The page logic module exports `TreeStoreLogic` from
+`@gramlot/gramlot` as `Logic`.
+
+The model tree reads table metadata as each branch opens. Its badges distinguish fields,
+forward relations and reverse relations. Internal names, favorites and the attribute
+inspector use the shared tree controls. The root allowlist exposes the metadata reachable
+from those tables. To browse records, use `treeStore` from `@gramlot/gramlot/page` with
+a page endpoint that checks the full record ancestry and reads through the application's
+database service.

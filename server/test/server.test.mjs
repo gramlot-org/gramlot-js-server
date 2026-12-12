@@ -140,7 +140,7 @@ test('mount prefix: bootstrap URLs carry it once; requests carry it, outside it 
         assert.equal(runtime, '/app/assets/gramlot.js');
         assert.equal((await fetch(app.url + runtime)).status, 200);
         assert.deepEqual(argument.config, {pageId: argument.config.pageId, rpcUrl: '/app/gramlot/rpc',
-            closeUrl: '/app/gramlot/close', rootId: 'gramlot-root', capabilities: [], nameSyntax: NAME_SYNTAX.toJSON()});
+            closeUrl: '/app/gramlot/close', uploadUrl:'/app/gramlot/upload', rootId: 'gramlot-root', capabilities: ['upload'], nameSyntax: NAME_SYNTAX.toJSON()});
         assert.deepEqual(argument.resources, {
             collections: new GramlotServer().collections.map(({name,module,buildId})=>({name,url:"/app"+module,buildId})), css: ['/app/themes/gramlot-base/theme.css', '/app/themes/theme.css', 'local.css', 'https://cdn.example/remote.css',
                 '/app/assets/app.css', '/app/index.css'],
@@ -191,7 +191,7 @@ for (const source of ['cdn', 'local']) {
             const policy = response.headers.get('content-security-policy');
             assert.ok(policy.includes(`'nonce-${bootstrap(html).nonce}'`));
             assert.equal(policy.includes('https://cdn.jsdelivr.net'), source === 'cdn');
-            assert.ok(html.includes(`<html data-gramlot-library-source="${source}">`));
+            assert.match(html.match(/<html\b[^>]*>/)[0], new RegExp(`\\bdata-gramlot-library-source="${source}"`));
         } finally { await app.close(); await rm(folder, {recursive: true}); }
     });
 }

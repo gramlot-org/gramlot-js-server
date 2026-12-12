@@ -2,8 +2,8 @@
 
 Document ID: **GN-120**. [Concise mirror](../docs_llm/020-configuration.md).
 
-Every option is a property of the object passed to `startServer`. The
-Node and the Bun entry points accept the same options.
+Every option is a property of the object passed to `startServer`.
+Node also supports a PageStore channel over WebSocket.
 
 <a id="gn-120-005"></a>
 
@@ -18,6 +18,7 @@ Block ID: **GN-120-005**.
 | `hostname` | string | `'127.0.0.1'` | Listening address |
 | `port` | number | `0` | Listening port; `0` selects a free port, reported in `app.url` |
 | `mountPath` | string | `''` | Mount prefix: added once to the root-relative bootstrap URLs and carried by every request path |
+| `websocket` (Node) | boolean | `false` | Enable the PageStore at `<mountPath>/gramlot/store` |
 | `assets` | object | `{}` | Application files: URL path (without the prefix) → `{file, type}`, served by `GET` and `HEAD` |
 | `contentSecurityPolicy` | string or null | `null` | Policy sent on HTML pages, composed by `server.contentSecurityPolicy(policy, nonce)`: `{nonce}` replaced by the bootstrap nonce and the library origins added; see section 015 |
 | `ownerForRequest` | `async (request) => owner` | `null`: the cookie `gramlot_owner` | Identity of the request, compared on rpc and close; replaces the cookie |
@@ -126,6 +127,18 @@ application: it receives the Fetch `Request` of every page, rpc and close reques
 returns the owner, any value compared with `===`. The adapter then sets no cookie. An
 application that serves several users derives the owner from its own session cookie or
 header.
+
+Pass `websocket: true` to the Node entry point when a page uses a server-side
+`dataBinder` or publishes to another page. Export the page's `PageStore` beside
+its `Page`. For example, a child page in the same mount can bind to its own
+customer record, while an action in its parent publishes a customer ID to the child.
+The browser multiplexes bound changes, publications and asynchronous RPC for
+these related pages over one connection.
+
+The upgrade checks the browser origin against the connection's scheme and host
+and resolves the owner with the same resolver as HTTP RPC. Each attached page
+must belong to that owner. Detaching a child closes the child. Closing the
+connection releases all its pages on the standard Node host.
 
 <a id="gn-120-025"></a>
 

@@ -22,7 +22,7 @@ export class WorkerTransport {
     open(signal) { return this.request({open: true}, signal); }
     /** Send the request envelope text; resolves with the response envelope text, as HttpTransport. */
     call(text, signal) { return this.request({text}, signal); }
-    /** Send one File to the Worker; progress counts bytes read by the target. */
+    /** Send one binary block to the Worker and await its confirmed offset or outcome. */
     upload(request, onProgress, signal) { return this.request({upload:request}, signal, onProgress); }
     /** The close message {pageId}, sent without waiting for an answer. */
     close(pageId) {

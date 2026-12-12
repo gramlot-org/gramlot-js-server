@@ -3,7 +3,7 @@ import {copyFile, mkdir, mkdtemp, readFile, rm, symlink, writeFile} from 'node:f
 import {existsSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {tmpdir} from 'node:os';
-import {dirname, join} from 'node:path';
+import {basename, dirname, join} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {buildDirectory} from './build-directory.js';
 
@@ -12,7 +12,9 @@ const require = createRequire(import.meta.url);
 /** buildGallery and the gallery folder of @gramlot/gramlot-examples, an optional peer dependency. */
 async function examplesPackage() {
     try {
-        return {buildGallery: (await import('@gramlot/gramlot-examples')).buildGallery,
+        return {otherSourceVersions: (await import('@gramlot/gramlot-examples/gallery/source-versions.js')).otherSourceVersions,
+            resolveSourceFiles: (await import('@gramlot/gramlot-examples')).resolveSourceFiles,
+            buildGallery: (await import('@gramlot/gramlot-examples')).buildGallery,
             navigationDirectory: (await import('@gramlot/gramlot-examples')).navigationDirectory,
             gallery: dirname(fileURLToPath(import.meta.resolve('@gramlot/gramlot-examples/gallery/gallery-page.js')))};
     } catch (error) {
@@ -41,7 +43,7 @@ function coreModules() {
 /** Export the gallery to output: the common families, the catalogue of this package and catalogs
  * ([catalog.json, pages folder] pairs). Each example is the route <key>/; index is the gallery. */
 export async function buildStaticGallery({output, catalogs = []}) {
-    const {buildGallery, navigationDirectory, gallery} = await examplesPackage();
+    const {buildGallery, navigationDirectory, gallery, otherSourceVersions, resolveSourceFiles} = await examplesPackage();
     const all = [...packageCatalog(), ...catalogs];
     const {families, routes, assets} = buildGallery({catalogs: all});
     const stage = await mkdtemp(join(tmpdir(), 'gramlot-static-gallery-'));
@@ -49,12 +51,16 @@ export async function buildStaticGallery({output, catalogs = []}) {
         await symlink(coreModules(), join(stage, 'node_modules'), 'dir');
         const read = file => readFile(file, 'utf8');
         const content = [];
-        for (const {key, title, path, examples} of families) {
+        for (const {key, title, path, examples, sourceRoot} of families) {
             content.push({key, title, readme: await read(join(path, 'README.md')), examples: await Promise.all(
-                examples.map(async ({key, title, description, folder}) => {
+                examples.map(async ({key, title, description, folder, sourceFiles}) => {
                     const {page, logic, url} = routes[key];
+                    const helpers = sourceFiles ? resolveSourceFiles(sourceRoot, sourceFiles) : [];
                     // The page module shows its own Logic; only a companion NN_name_aux.js is shown apart.
                     return {key, title, description, folder, frameUrl: `${url}/index.html`, readme: await read(join(path, `${folder}.md`)),
+                        otherSources:otherSourceVersions(join(path, folder), 'JavaScript', helpers),
+                        sourceFiles:await Promise.all(helpers.filter(file => file.endsWith('.js')).map(async file => ({
+                            name:basename(file), content:await read(file)}))),
                         source: await read(page), logic: logic && logic !== page ? await read(logic) : null};
                 }))});
         }

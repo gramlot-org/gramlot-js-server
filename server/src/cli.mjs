@@ -4,14 +4,14 @@ import {spawn} from 'node:child_process';
 import {resolve} from 'node:path';
 
 const usage = `Usage:
-  gramlot node gallery [--host HOST] [--port PORT] [--mount PATH] [--catalog CATALOG.json PAGES]... [--serverless-download URL] [--editor-javascript FILE] [--remote-edit]
-  gramlot bun gallery  [same options]
+  gramlot node gallery [--host HOST] [--port PORT] [--mount PATH] [--catalog CATALOG.json PAGES]... [--serverless-download URL] [--editor-javascript FILE] [--remote-edit] [--websocket]
+  gramlot bun gallery  [same options except --websocket]
 
 The gallery of @gramlot/gramlot-examples on the Node or Bun host. --mount serves every URL
 under a prefix (/js); --catalog adds the families of one environment catalogue.`;
 
 /** The options of gallery; --catalog takes two values and repeats. */
-function galleryOptions(args) {
+function galleryOptions(runtime, args) {
     const options = {hostname: '127.0.0.1', port: 8080, mountPath: '', catalogs: []};
     for (let index = 0; index < args.length; index++) {
         const name = args[index];
@@ -27,6 +27,7 @@ function galleryOptions(args) {
         else if (name === '--serverless-download') options.serverlessDownloadUrl = value();
         else if (name === '--editor-javascript') options.editorJavaScript = resolve(value());
         else if (name === '--remote-edit') options.remoteEdit = true;
+        else if (name === '--websocket' && runtime === 'node') options.websocket = true;
         else if (name === '--catalog') options.catalogs.push([resolve(value()), resolve(value())]);
         else throw new Error(`Unknown option ${name}\n\n${usage}`);
     }
@@ -51,7 +52,7 @@ try {
         console.log(usage);
     } else {
         if (!['node', 'bun'].includes(runtime) || command !== 'gallery') throw new Error(usage);
-        const options = galleryOptions(args);
+        const options = galleryOptions(runtime, args);
         if (runtime === 'bun' && !globalThis.Bun) rerun('bun');
         else if (runtime === 'node' && globalThis.Bun) rerun('node');
         else {

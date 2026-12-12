@@ -2,7 +2,7 @@
 
 Document ID: **GN-120**. [Expanded version](../docs/020-configuration.md).
 
-Options of `startServer`, same on Node and Bun.
+Options of `startServer` for Node and Bun. The `websocket` option belongs to Node.
 
 <a id="gn-120-005"></a>
 
@@ -17,6 +17,7 @@ Block ID: **GN-120-005**.
 | `hostname` | string | `'127.0.0.1'` | Address |
 | `port` | number | `0` | Port; `0` = free port, see `app.url` |
 | `mountPath` | string | `''` | Prefix added once to root-relative bootstrap URLs; carried by request paths |
+| `websocket` (Node) | boolean | `false` | Enable the PageStore at `<mountPath>/gramlot/store` |
 | `assets` | object | `{}` | URL path → `{file, type}`, `GET`/`HEAD` |
 | `contentSecurityPolicy` | string/null | `null` | Header on HTML pages via `server.contentSecurityPolicy(policy, nonce)`: `{nonce}` replaced, library origins added |
 | `ownerForRequest` | `async (request) => owner` | `null`: cookie `gramlot_owner` | Identity compared on rpc/close; replaces the cookie |
@@ -85,6 +86,12 @@ Each browser owns its pages: the page response sets the cookie `gramlot_owner` (
 or missing owner: rpc outcome `page_expired`, close 200 and no effect.
 `ownerForRequest(request)` → owner, compared with `===`, replaces the cookie (no cookie set):
 derive the owner from the application's session.
+
+Node `websocket:true` exposes `<mountPath>/gramlot/store?pageId=<primary>`.
+The WebSocket must have the origin of the HTTP connection and the owner of the
+primary page. PageStore exports live beside Page. Related same-owner pages share
+a single channel for binder snapshots and changes, publications and RPC. Detach
+closes its target. Socket loss closes all attached pages on the standard Node host.
 
 <a id="gn-120-025"></a>
 

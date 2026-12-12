@@ -20,8 +20,6 @@ export class GramlotWorkerServer extends GramlotServer {
         this.scope.addEventListener('message', event => this.dispatch(event.data));
     }
 
-    get capabilities() { return [...super.capabilities, 'upload']; }
-
     /** The CSS URL of the theme of the page: none with inlineCss, where the document already holds it. */
     themeCss(PageClass) {
         return this.inlineCss ? [] : super.themeCss(PageClass);
@@ -62,23 +60,11 @@ export class GramlotWorkerServer extends GramlotServer {
                 const registered = await this.registerPage('/');
                 this.scope.postMessage({id, open: {...registered, capabilities: this.capabilities}});
             } else if (message.upload) {
-                const {pageId, transferId, authorization, file} = message.upload;
-                if (!(file instanceof Blob)) throw new TypeError('Upload must contain a File');
+                const {pageId, transferId, authorization, block, offset} = message.upload;
                 const transfer = this.admitUpload({pageId, transferId, authorization});
-                try {
-                    if (file.size !== transfer.size) throw new RangeError('Upload size does not match declaration');
-                    const chunkSize = 256 * 1024;
-                    for (let offset = 0; offset < file.size; offset += chunkSize) {
-                        const bytes = new Uint8Array(await file.slice(offset, offset + chunkSize).arrayBuffer());
-                        await transfer.write(bytes);
-                        this.uploads.touch(transferId, pageId, null);
-                        this.scope.postMessage({id, progress: offset + bytes.byteLength});
-                    }
-                    this.scope.postMessage({id, outcome:await transfer.finish()});
-                } catch (error) {
-                    try { await transfer.abort(); } catch {}
-                    throw error;
-                }
+                if (!(block instanceof Uint8Array) || block.byteLength > 256 * 1024) throw new RangeError('Invalid upload block');
+                const outcome = await transfer.block(offset, block);
+                this.scope.postMessage({id, outcome});
             } else if (typeof message.text === 'string') {
                 this.scope.postMessage({id, text: await this.call(message.text)});
             } else {

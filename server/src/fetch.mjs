@@ -1,10 +1,11 @@
+import {toTytx} from '@genrojs/tytx';
 import {fileURLToPath} from 'node:url';
 import {readCollectionArtifact} from './collection-artifact.mjs';
 /** Gramlot server protocol (GC-230) over Request/Response, shared by the Node and Bun socket bridges. */
 import {createHash, randomBytes} from 'node:crypto';
 import {readFile, stat} from 'node:fs/promises';
 import {extname} from 'node:path';
-import {GramlotFileServer, InvalidRequest, PageNotFound, ServerCapacity, runtimeAsset, collectionAssets} from '@gramlot/gramlot/server';
+import {GramlotFileServer, InvalidRequest, PageExpired, PageNotFound, ServerCapacity, runtimeAsset, collectionAssets} from '@gramlot/gramlot/server';
 
 const OWNER_COOKIE = 'gramlot_owner';
 const COMPANION_TYPES = {'.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8'};
@@ -67,7 +68,7 @@ const notModified = (request, {etag, modified}) => {
  */
 export async function createDispatch({pages, server = null, ownerForRequest = null,
                                             mountPath = '', contentSecurityPolicy = null, assets = {}, ...options} = {}) {
-    server ??= new GramlotFileServer(pages, options);
+    server ??= new GramlotFileServer(pages, {uploadsEnabled:true, uploadUrl:'/gramlot/upload', ...options});
     const files = server instanceof GramlotFileServer;
     const trimmed = mountPath.replace(/^\/+|\/+$/g, '');
     const prefix = trimmed ? `/${trimmed}` : '';
@@ -101,7 +102,7 @@ export async function createDispatch({pages, server = null, ownerForRequest = nu
     // The validators of the theme files: filename -> {stamp: mtime and size, validators}.
     const themeValidators = new Map();
     const ownerOf = ownerForRequest ?? (async request => cookieOwner(request));
-    return {server, prefix, async fetch(request) {
+    return {server, prefix, ownerOf, async fetch(request) {
         const url = new URL(request.url);
         const reply = (body, status, type = 'text/plain; charset=utf-8', headers = {}) =>
             new Response(body, {status, headers: {'Content-Type': type, 'Cache-Control': 'no-store', ...headers}});
@@ -178,6 +179,52 @@ export async function createDispatch({pages, server = null, ownerForRequest = nu
         }
         const owner = await ownerOf(request);
         try {
+            if (path.startsWith('/gramlot/attachment/')) {
+                if (!reading) return refuse('GET, HEAD');
+                const match = /^\/gramlot\/attachment\/([0-9a-f]{32})\/([0-9a-f]{32})$/.exec(path);
+                if (!match) return reply('Not found', 404);
+                try {
+                    const image = await server.openChatImage(match[1], match[2], {owner});
+                    if (image) return reply(request.method === 'HEAD' ? null : image.bytes, 200, image.type,
+                        {'X-Content-Type-Options':'nosniff'});
+                } catch (error) {
+                    if (!(error instanceof PageExpired)) throw error;
+                }
+                return reply('Not found', 404);
+            }
+            if (path === server.uploadUrl) {
+                if (request.method !== 'POST') return refuse('POST');
+                if (request.headers.get('content-type') !== 'application/octet-stream') return reply('Expected binary data', 415);
+                const pageId = request.headers.get('x-gramlot-page-id');
+                const transferId = request.headers.get('x-gramlot-transfer-id');
+                const authorization = request.headers.get('x-gramlot-upload-token');
+                const admission = {pageId, transferId, authorization, owner};
+                try { server.admitUpload(admission); }
+                catch { return reply('Upload admission refused', 403); }
+                const rawOffset = request.headers.get('x-gramlot-upload-offset');
+                if (!rawOffset || !/^\d+$/.test(rawOffset)) return reply('Invalid upload offset', 400);
+                if (Number(request.headers.get('content-length')) > 256 * 1024) return reply('Upload block too large', 413);
+                const reader = request.body?.getReader();
+                const block = new Uint8Array(256 * 1024);
+                let count = 0;
+                try {
+                    while (reader) {
+                        const {done, value} = await reader.read();
+                        if (done) break;
+                        if (count + value.length > block.length) {
+                            return reply('Upload block too large', 413);
+                        }
+                        block.set(value, count);
+                        count += value.length;
+                    }
+                    let transfer;
+                    try { transfer = server.admitUpload(admission); }
+                    catch { return reply('Upload admission refused', 403); }
+                    const result = await transfer.block(Number(rawOffset), block.subarray(0, count));
+                    return reply(toTytx(result), 200, 'application/json');
+                } catch { return reply('Invalid or interrupted upload block', 400); }
+                finally { reader?.releaseLock(); }
+            }
             if (path === server.rpcUrl || path === server.closeUrl) {
                 if (request.method !== 'POST') return refuse('POST');
                 if ((request.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase() !== 'application/json') {

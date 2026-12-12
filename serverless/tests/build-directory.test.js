@@ -62,6 +62,24 @@ test('exports two static routes, one runtime, Worker bundles, and only listed as
     assert.equal(await readFile(join(output, 'themes/gramlot-base/theme.css'), 'utf8'), await readFile(base, 'utf8'));
 });
 
+test('hosted directory imports the same core as native pages at every route depth', async t => {
+    const {page, output} = await fixture(t);
+    const {runtimeUrl, markdownUrl} = new GramlotServer();
+    await buildDirectory({pages: {index: page, 'chart/catalogue': page}, output, hostedRuntime: {runtimeUrl, markdownUrl}});
+    for (const route of ['index', 'chart/catalogue']) {
+        const html = await readFile(join(output, route === 'index' ? 'index.html' : route + '/index.html'), 'utf8');
+        const map = JSON.parse(html.match(/<script type="importmap">(.*?)<\/script>/s)[1]);
+        assert.equal(map.imports['@gramlot/gramlot'], runtimeUrl);
+        assert.equal(map.imports['@gramlot/gramlot/markdown'], markdownUrl);
+        assert.doesNotMatch(html, /src="[^"]*standalone\.js"/);
+        const worker = await readFile(join(output, 'assets/workers', route + '.js'), 'utf8');
+        const relative = '../'.repeat(route.split('/').length);
+        assert(worker.includes(`import * as GramlotStandalone from '${relative}standalone.js'`));
+    }
+    const adapter = await readFile(join(output, 'assets/standalone.js'), 'utf8');
+    assert.match(adapter, /from "@gramlot\/gramlot"/);
+});
+
 test('the theme of each page reaches the directory: the base theme, a css_theme, none; an asset keeps its path', async t => {
     const {folder, output} = await fixture(t);
     const themed = async (name, body) => {

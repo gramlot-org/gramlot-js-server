@@ -31,9 +31,8 @@ function runtimeCatalog(runtime) {
 }
 
 /** Stage one page module per route in folder: the gallery for index, and for each example a
- * subclass that appends frame.js, its stylesheet <key>.css and <key>_aux.js, which re-exports every
- * name of the logic module from its URL (`export *`): Logic when the module exports it, no Logic when it
- * does not, as the core allows. Returns the assets, with each logic module as JavaScript. */
+ * subclass with its PageStore, frame.js and stylesheet. Add a browser companion only for an
+ * explicit logic module or a page that exports Logic. Returns the assets of the mount. */
 async function stage(folder, {buildGallery, galleryPage}, catalogs, prefix, serverlessDownloadUrl, editorJavaScript, remoteEdit) {
     const {routes, assets} = buildGallery({catalogs});
     const urlOf = Object.fromEntries(Object.entries(assets).map(([url, {file}]) => [file, url]));
@@ -51,7 +50,10 @@ export class Page extends Gallery {
         await mkdir(dirname(join(folder, `${key}.js`)), {recursive:true});
         const codeEditor = routeKey === 'visual_source' && editorJavaScript !== null;
         const fileMap = codeEditor ? JSON.stringify({page:resolve(editorJavaScript)}) : null;
-        await writeFile(join(folder, `${key}.js`), `import {Page as Example} from ${JSON.stringify(pathToFileURL(page).href)};
+        const url = pathToFileURL(page).href;
+        const pageModule = await import(url);
+        await writeFile(join(folder, `${key}.js`), `import {Page as Example} from ${JSON.stringify(url)};
+${Object.hasOwn(pageModule, 'PageStore') ? `export {PageStore} from ${JSON.stringify(url)};` : ''}
 ${codeEditor ? `import {VisualEditorDocuments} from ${JSON.stringify(new URL('./visual-editor.mjs', import.meta.url).href)};` : ''}
 export class Page extends Example {
     ${codeEditor ? `editorDocuments = new VisualEditorDocuments({files:${fileMap}, remoteEdit:${JSON.stringify(remoteEdit)}});
@@ -68,7 +70,7 @@ export class Page extends Example {
         if (codeEditor) await writeFile(join(folder, `${key}.js`), `Page.registerEndpoint('editor_document_save');\nPage.registerSource('editor_document_preview');\n`, {flag:'a'});
         if (data) await copyFile(data, join(folder, `${key}_data.tytx`));
         if (stylesheet) await copyFile(stylesheet, join(folder, `${key}.css`));
-        if (logic) {
+        if (logic && (logic !== page || Object.hasOwn(pageModule, 'Logic'))) {
             const url = urlOf[logic];
             if (!url) throw new Error(`The logic module of ${key} is not a gallery asset: ${logic}`);
             assets[url] = {...assets[url], type: JAVASCRIPT};

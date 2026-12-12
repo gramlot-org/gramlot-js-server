@@ -97,7 +97,7 @@ async function missing(path) {
     }
 }
 
-function documentFor(route, PageClass) {
+function documentFor(route, PageClass, hostedRuntime) {
     const relativeRoot = route === 'index' ? './' : '../'.repeat(route.split('/').length);
     const document = new HtmlBuilder();
     const html = document.root.html({lang: 'en'});
@@ -105,15 +105,24 @@ function documentFor(route, PageClass) {
     head.meta({charset: 'utf-8'});
     head.meta({name: 'viewport', content: 'width=device-width,initial-scale=1'});
     head.title(PageClass.title);
+    if (hostedRuntime) {
+        const {runtimeUrl, markdownUrl} = hostedRuntime;
+        head.script(JSON.stringify({imports: {
+            '@gramlot/gramlot': runtimeUrl,
+            '@gramlot/gramlot/page': runtimeUrl,
+            '@gramlot/gramlot/components': runtimeUrl,
+            '@gramlot/gramlot/markdown': markdownUrl,
+        }}).replaceAll('<', '\\u003c'), {type: 'importmap'});
+    }
     const body = html.body();
     body.div({id: 'gramlot-root'});
-    body.script(null, {src: `${relativeRoot}assets/standalone.js`});
+    if (!hostedRuntime) body.script(null, {src: `${relativeRoot}assets/standalone.js`});
     body.script(null, {src: `${relativeRoot}assets/collections.js`});
-    body.script(null, {src: `${relativeRoot}assets/workers/${route}.js`});
+    body.script(null, {src: `${relativeRoot}assets/workers/${route}.js`, ...(hostedRuntime && {type: 'module'})});
     return '<!doctype html>' + document.render();
 }
 
-function bootstrapFor(worker, modules, route, collectionUrls, libraryUrls, installable) {
+function bootstrapFor(worker, modules, route, collectionUrls, libraryUrls, installable, hostedRuntime) {
     const relativeRoot = route === 'index' ? './' : '../'.repeat(route.split('/').length);
     const manifest = installable ? `
     if (['http:', 'https:'].includes(new URL(document.baseURI).protocol)) {
@@ -123,7 +132,11 @@ function bootstrapFor(worker, modules, route, collectionUrls, libraryUrls, insta
         document.head.append(link);
     }
 ` : '';
-    return `(() => {${manifest}
+    // Hosted pages import the transport before starting the Worker. Blob modules share its core exports.
+    const imports = hostedRuntime
+        ? `import * as GramlotStandalone from '${'../'.repeat(route.split('/').length)}standalone.js';\nglobalThis.GramlotStandalone = GramlotStandalone;\n`
+        : '';
+    return `${imports}(() => {${manifest}
     const blob = text => URL.createObjectURL(new Blob([text], {type: 'text/javascript'}));
     const workerUrl = blob(${JSON.stringify(worker)});
     const libraries = ${JSON.stringify(libraryUrls)};
@@ -168,8 +181,10 @@ export async function folderPages(folder) {
  * previous export at output (a directory with assets/standalone.js). The same-name
  * stylesheet foo.css of a page is written to assets/styles/<route>.css; the theme of a page
  * (the base theme unless Page.css_theme says otherwise) and a Page.css URL under /themes/ are
- * copied from the @gramlot/gramlot package unless an asset already has its path. */
-export async function buildDirectory({pages, output, assets = [], collections = []}) {
+ * copied from the @gramlot/gramlot package unless an asset already has its path.
+ * With hostedRuntime, the Worker transport imports the host's browser bundle and Markdown module
+ * via its runtimeUrl and markdownUrl. File exports keep the self-contained classic script. */
+export async function buildDirectory({pages, output, assets = [], collections = [], hostedRuntime = null}) {
     const {entries, destination} = validate({pages, output, assets});
     await previousExport(destination);
 
@@ -220,7 +235,10 @@ export async function buildDirectory({pages, output, assets = [], collections = 
     await mkdir(stage);
     try {
         await mkdir(join(stage, 'assets/workers'), {recursive: true});
-        const runtime = await bundle({...workerOptions, entryPoints: [standalone], globalName: 'GramlotStandalone', plugins:[await markdownBundlePlugin(), absentPackagePlugin, libraryPlugin, coreAssetPlugin]});
+        const browserOptions = hostedRuntime === null
+            ? {globalName: 'GramlotStandalone', plugins: [await markdownBundlePlugin(), absentPackagePlugin, libraryPlugin, coreAssetPlugin]}
+            : {format: 'esm', external: ['@gramlot/gramlot', '@gramlot/gramlot/page']};
+        const runtime = await bundle({...workerOptions, ...browserOptions, entryPoints: [standalone]});
         await writeFile(join(stage, 'assets/standalone.js'), runtime.outputFiles[0].text);
         await writeFile(join(stage, 'assets/runtime-notices.json'),
             JSON.stringify(await runtimeNotices(core.runtime), null, 2) + '\n');
@@ -259,10 +277,10 @@ export async function buildDirectory({pages, output, assets = [], collections = 
             const libraryUrls = Object.values(registry.libraryModules(pageCollections));
             const installable = route === 'index' && PageClass.installable === true;
             await writeFile(join(stage, 'assets/workers', `${route}.js`),
-                bootstrapFor(worker, modules, route, collectionUrls, libraryUrls, installable));
+                bootstrapFor(worker, modules, route, collectionUrls, libraryUrls, installable, hostedRuntime));
             const htmlPath = route === 'index' ? join(stage, 'index.html') : join(stage, route, 'index.html');
             await mkdir(dirname(htmlPath), {recursive: true});
-            await writeFile(htmlPath, documentFor(route, loaded[route].module.Page));
+            await writeFile(htmlPath, documentFor(route, loaded[route].module.Page, hostedRuntime));
         }
         for (const {source, target} of copies) {
             const path = join(stage, target);

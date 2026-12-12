@@ -77,34 +77,29 @@ test('the gallery stages one route per example under the mount prefix', async ()
     assert.equal(existsSync(app.pages), false, 'close removes the staged pages');
 });
 
-test('the companion of an example re-exports every name of its module: valid with and without Logic', async () => {
+test('only an example with browser Logic loads a companion module', async () => {
     const fixtures = new URL('./fixtures/gallery/', import.meta.url);
     const catalog = [fileURLToPath(new URL('catalog.json', fixtures)), fileURLToPath(new URL('pages/', fixtures))];
-    const app = await startGallery({runtime, port: 0, mountPath: '/js', catalogs: [catalog]});
+    const app = await startGallery({runtime, port:0, mountPath:'/js', catalogs:[catalog]});
     const folder = await mkdtemp(join(tmpdir(), 'gramlot-linked-'));
     try {
-        const keys = ['modules-01', 'modules-02'];
-        for (const [key, file] of [[keys[0], '01_without_logic'], [keys[1], '02_with_logic']]) {
-            const aux = await fetch(`${app.url}/js/pages/modules/${file}_aux.js`);
-            assert.equal(aux.status, 200, key);
-            const text = await aux.text();
-            assert.equal(text, `export * from "/js/pages/modules/${file}.js";\n`);
-            assert.ok((await fetch(`${app.url}/js/pages/modules/${file}.js`)).headers.get('content-type').startsWith('text/javascript'));
-            // The page of the example names its companion, whatever the module exports.
+        async function pageScripts(file) {
             const html = await fetch(`${app.url}/js/pages/modules/${file}`).then(response => response.text());
-            const {resources} = JSON.parse(html.match(/new PageBootstrap\((.*)\)\.run\(\)/s)[1]);
-            assert.deepEqual(resources.js, [{url: `/js/pages/modules/${file}_aux.js`, group: null}], key);
-            // The URL of the module is a path of the server: link the same module from its file, as the browser links the URL.
-            await writeFile(join(folder, `${key}.mjs`), text.replace('"/js/pages/', `"${new URL('pages/', fixtures).href}`));
+            return JSON.parse(html.match(/new PageBootstrap\((.*)\)\.run\(\)/s)[1]).resources.js;
         }
-        const [plain, logic] = await Promise.all(keys.map(key => import(pathToFileURL(join(folder, `${key}.mjs`)).href)));
-        assert.equal(Object.hasOwn(plain, 'Logic'), false, 'no Logic to link: not an error');
-        assert.equal(typeof plain.Page, 'function');
-        assert.equal(typeof logic.Logic, 'function');
-        assert.equal(new logic.Logic().twice({base: 'ok'}), 'okok');
+        assert.deepEqual(await pageScripts('01_without_logic'), []);
+        assert.equal((await fetch(`${app.url}/js/pages/modules/01_without_logic_aux.js`)).status, 404);
+        const companion = '/js/pages/modules/02_with_logic_aux.js';
+        assert.deepEqual(await pageScripts('02_with_logic'), [{url:companion, group:null}]);
+        const source = await fetch(app.url + companion).then(response => response.text());
+        assert.equal(source, 'export * from "/js/pages/modules/02_with_logic.js";\n');
+        const file = join(folder, 'logic.mjs');
+        await writeFile(file, source.replace('"/js/pages/', `"${new URL('pages/', fixtures).href}`));
+        const {Logic} = await import(pathToFileURL(file).href);
+        assert.equal(new Logic().twice({base:'ok'}), 'okok');
     } finally {
         await app.close();
-        await rm(folder, {recursive: true, force: true});
+        await rm(folder, {recursive:true, force:true});
     }
 });
 

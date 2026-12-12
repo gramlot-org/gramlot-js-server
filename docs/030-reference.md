@@ -12,6 +12,9 @@ Block ID: **GN-130-005**.
 | --- | --- | --- |
 | `@gramlot/gramlot-js-server/node` | `startServer(options)` | Node.js 22 or later, `node:http` |
 | `@gramlot/gramlot-js-server/bun` | `startServer(options)` | Bun, `Bun.serve`; throws `The Bun host requires Bun` elsewhere |
+| `@gramlot/gramlot-js-server/db/asqueel` | `AsqueelSelect` | Server-side selector service |
+| `@gramlot/gramlot-js-server/gallery/base/asqueel` | `openInvoiceSelectors()` | Node.js, Invoice PostgreSQL demo |
+
 
 `@gramlot/gramlot` is a peer dependency: the application and the adapter
 resolve the same copy of the core, or `instanceof Page` fails
@@ -137,6 +140,7 @@ pages folder (GE-010 of gramlot-examples).
 | `--port` | `8080` | Listening port; `0` selects a free one |
 | `--mount` | none | Serves every URL under the prefix: `--mount /js` → `http://127.0.0.1:8080/js/` |
 | `--catalog` | none | Two values, repeatable |
+| `--websocket` (Node) | off | Start the PageStore channel for server bindings, publications and RPC |
 | `--serverless-download` | none | URL of an offline gallery ZIP that the deployment serves; the gallery shows a footer link to it ([Tutorial](010-tutorial.md), section 040) |
 
 The command prints `Gramlot gallery (node): <URL>` and stops on `SIGINT` or
@@ -151,11 +155,11 @@ Python command with the same name, `gramlot`. Run each one from its own
 installation, so they do not clash: this command through `npx gramlot` or the
 project's `node_modules/.bin`, the Python command inside its virtual environment.
 
-The gallery stages one page module per example in a temporary folder, removed on
-stop: a subclass of the example that adds the gallery frame script, its stylesheet
-and a `<key>_aux.js` that re-exports every name of the example's page module
-(`export *`: `Logic` when the module exports it, no `Logic` when it does not), served
-as JavaScript (GE-010 §025 of gramlot-examples). The test
+The gallery stages one page module per example in a temporary folder and removes the
+folder on stop. The module preserves the example's PageStore export and adds the
+gallery frame and stylesheet. When the example supplies browser Logic in its page
+or companion, the generated `<key>_aux.js` exposes it to the browser.
+See GE-010 §025 of gramlot-examples. The test
 `server/test/verify_gallery_browser.mjs` opens every example under `/js` in a real
 browser.
 
@@ -187,3 +191,30 @@ navigation, iframe tabs and configurable frame regions. See the
 Install using HTTPS or localhost and keep the Node server running. The gallery
 Settings panel explains browser installation and exposes the native prompt when offered.
 Safari on macOS Sonoma or later uses File → Add to Dock. No offline cache is added.
+
+<a id="gn-130-035"></a>
+
+## 035 · Asqueel database selectors
+
+Block ID: **GN-130-035**.
+
+Use `dbSelect` when a field holds the identity of an existing record. Use `dbComboBox` when the user may also enter their own text. Both controls call the page’s `dbSelect` endpoint. A page extending `DatabaseSelectors` from `@gramlot/gramlot/db` inherits that endpoint. The host supplies its `database` property.
+
+For an Asqueel PostgreSQL model, pass the model's query service to `AsqueelSelect` and register the logical tables the page may request.
+
+```javascript
+import {AsqueelSelect} from '@gramlot/gramlot-js-server/db/asqueel';
+
+const selectors = new AsqueelSelect(model.queries(adapter))
+    .register('states', 'invc.state', {
+        identifier: 'code', caption: 'name', order_by: ['name'],
+    })
+    .register('customers', 'invc.customer', {
+        identifier: 'id', caption: 'account_name', columns: ['suburb', 'state'],
+        order_by: ['account_name', 'id'], conditions: ['state'],
+    });
+```
+
+The customer control can now declare `condition: '$state=:state'` and bind `condition_state` to the chosen state. A hard condition retains an existing customer and reports an eligibility error if the state changes. A weak condition uses the state as a search preference. Auxiliary paths such as `@state.name` display related fields from the model.
+
+The Advanced gallery's Invoice configuration exports `openInvoiceSelectors()` from `@gramlot/gramlot-js-server/gallery/base/asqueel`. It opens the read-only PostgreSQL database `gramlot_base_asqueel` using the Asqueel JavaScript PostgreSQL adapter. The returned object exposes `selectors` for the page and `close()` for host shutdown.

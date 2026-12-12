@@ -14,17 +14,19 @@
     "gramlot": "./src/cli.mjs"
   },
   "scripts": {
-    "test": "node --test test/server.test.mjs test/quickstart.test.mjs test/gallery.test.mjs test/collection-resources.test.mjs test/visual-editor.test.mjs",
-    "test:coverage": "mkdir -p coverage && node --test --experimental-test-coverage --test-coverage-include='src/**' --test-reporter=lcov --test-reporter-destination=coverage/lcov.info --test-reporter=spec --test-reporter-destination=stdout test/server.test.mjs test/quickstart.test.mjs test/gallery.test.mjs test/collection-resources.test.mjs test/visual-editor.test.mjs"
+    "test": "node --test test/server.test.mjs test/quickstart.test.mjs test/gallery.test.mjs test/collection-resources.test.mjs test/visual-editor.test.mjs test/store-channel.test.mjs test/asqueel-select.test.mjs",
+    "test:coverage": "mkdir -p coverage && node --test --experimental-test-coverage --test-coverage-include='src/**' --test-reporter=lcov --test-reporter-destination=coverage/lcov.info --test-reporter=spec --test-reporter-destination=stdout test/server.test.mjs test/quickstart.test.mjs test/gallery.test.mjs test/collection-resources.test.mjs test/visual-editor.test.mjs test/store-channel.test.mjs test/asqueel-select.test.mjs"
   },
   "engines": {
     "node": ">=22"
   },
   "peerDependencies": {
+    "@asqueel/asqueel-js": "*",
     "@gramlot/gramlot": ">=0.3.35",
     "@gramlot/gramlot-examples": ">=0.3.26"
   },
   "peerDependenciesMeta": {
+    "@asqueel/asqueel-js": {"optional": true},
     "@gramlot/gramlot-examples": {
       "optional": true
     }
@@ -35,7 +37,10 @@
   },
   "exports": {
     "./node": "./src/node.mjs",
-    "./bun": "./src/bun.mjs"
+    "./bun": "./src/bun.mjs",
+    "./db/asqueel-relations": "./src/db/asqueel-relations.mjs",
+    "./db/asqueel": "./src/db/asqueel.mjs",
+    "./gallery/base/asqueel": "./gallery/base/asqueel.mjs"
   },
   "files": [
     "src",
@@ -45,6 +50,7 @@
     "gallery"
   ],
   "dependencies": {
-    "esbuild": "0.28.2"
+    "esbuild": "0.28.2",
+    "ws": "^8.22.0"
   }
 }
