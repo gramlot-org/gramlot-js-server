@@ -26,7 +26,7 @@ test('HTTP resources retain verified startup bytes, immutable identity, private 
     assert.equal(Number(head.headers.get('content-length')),Buffer.byteLength(bytes));
     const post=await request(collection.module,'POST');
     assert.equal(post.status,405); assert.equal(post.headers.get('allow'),'GET, HEAD');
-    assert.equal((await request(collection.module.replace('assets/index.js','grammar.json'))).status,404);
+    assert.equal((await request(collection.module.replace('assets/index.js','grammar.jsonl'))).status,404);
     assert.equal((await request(collection.module.replace(collection.buildId.slice(7),'0'.repeat(64)))).status,404);
     const implementation=join(root,'assets/collection.js');
     await writeFile(implementation,(await readFile(implementation,'utf8'))+'\n// tampered');

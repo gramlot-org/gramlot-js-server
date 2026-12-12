@@ -187,11 +187,11 @@ test('collection code is shared once across routes and its generated asset is re
     const {folder,page,output}=await fixture(t);
     const packageRoot=join(folder,'example');
     const files=new Map([
-        ['grammar.json',Buffer.from('{}')], ['commands.json',Buffer.from('{}')],
+        ['grammar.jsonl',Buffer.from('{}\n')], ['commands.json',Buffer.from('{}')],
         ['assets/index.js',Buffer.from('')],
         ['assets/collection.js',Buffer.from('export default {sentinel:"sharedCompilerBytes"};')],
     ]);
-    const metadata={name:'example',grammar:'grammar.json',commands:'commands.json',
+    const metadata={name:'example',grammar:'grammar.jsonl',commands:'commands.json',
         module:'assets/index.js',css:[],dependencies:[],files:[...files.keys()]};
     const buildId=await collectionBuildId(metadata,files);
     files.set('assets/index.js',Buffer.from(`export {default} from "./collection.js";\nexport * from "./collection.js";\nexport const buildId = "${buildId}";\n`));
@@ -200,7 +200,7 @@ test('collection code is shared once across routes and its generated asset is re
     const asset=join(packageRoot,'assets/index.js');
     await buildDirectory({pages:{index:page,second:page},output,
         assets:[...files.keys()].map(name=>({source:join(packageRoot,name),target:'components/example/'+name})),
-        collections:[{name:'example',grammar:{},module:'/components/example/assets/index.js',buildId,css:[],dependencies:[]}]});
+        collections:[{name:'example',grammar:{abstracts:{},elements:{}},module:'/components/example/assets/index.js',buildId,css:[],dependencies:[]}]});
     const shared=await readFile(join(output,'assets/collections.js'),'utf8');
     assert.match(shared,/sharedCompilerBytes/);
     let mounted;
@@ -265,11 +265,11 @@ test('directory discovers Page.gramlots and activates only each route dependency
     const assets = [];
     for (const [name, dependencies] of [['foundation', []], ['widget', ['foundation']]]) {
         const files = new Map([
-            ['grammar.json', Buffer.from('{}')], ['commands.json', Buffer.from('{}')],
+            ['grammar.jsonl', Buffer.from('{}\n')], ['commands.json', Buffer.from('{}')],
             ['assets/index.js', Buffer.from('')], ['assets/collection.js', Buffer.from('export default {};')],
             ['assets/theme.css', Buffer.from(`/* ${name} */`)],
         ]);
-        const metadata = {name, grammar:'grammar.json', commands:'commands.json', module:'assets/index.js',
+        const metadata = {name, grammar:'grammar.jsonl', commands:'commands.json', module:'assets/index.js',
             css:['assets/theme.css'], dependencies, files:[...files.keys()]};
         const buildId = await collectionBuildId(metadata, files);
         files.set('assets/index.js', Buffer.from(`export {default} from "./collection.js";\nexport * from "./collection.js";\nexport const buildId = "${buildId}";\n`));
@@ -280,7 +280,7 @@ test('directory discovers Page.gramlots and activates only each route dependency
             await writeFile(source, bytes);
             assets.push({source, target:`${prefix}/${name}`});
         }
-        descriptors.push({name, grammar:{}, module:`/${prefix}/assets/index.js`, buildId,
+        descriptors.push({name, grammar:{abstracts:{},elements:{}}, module:`/${prefix}/assets/index.js`, buildId,
             css:[`/${prefix}/assets/theme.css`], dependencies});
     }
     const selected = join(folder, 'selected.js');
@@ -294,7 +294,8 @@ export class Page extends Parent { static gramlots = [${JSON.stringify(descripto
     const rich = await openExport(output, 'selected');
     assert.deepEqual(rich.modules, [...[...standard, ...descriptors].map(item => item.module), ...lazyModules]);
     assert.deepEqual(Array.from(rich.resources.collections, item => item.name), [...standard.map(item=>item.name), 'foundation', 'widget']);
-    assert.deepEqual(Array.from(rich.resources.css), ['/themes/gramlot-base/theme.css', ...descriptors.flatMap(item => item.css)]);
+    assert.deepEqual(Array.from(rich.resources.css), ['/themes/gramlot-base/theme.css',
+        ...standard.flatMap(item => item.css ?? []), ...descriptors.flatMap(item => item.css)]);
     await assert.rejects(buildDirectory({pages:{index: selected}, output:join(folder,'missing'), assets:[]}), /Collection module asset not provided/);
 });
 
