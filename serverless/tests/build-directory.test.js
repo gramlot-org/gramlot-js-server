@@ -8,7 +8,7 @@ import {createRequire} from 'node:module';
 import {join, dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {buildDirectory, folderPages} from '../src/build-directory.js';
-import {collectionBuildId} from '@gramlot/gramlot';
+import {HOSTED_ICON_WEIGHTS, collectionBuildId} from '@gramlot/gramlot';
 import {GramlotServer} from '@gramlot/gramlot/server';
 const standard = new GramlotServer().collections;
 // The inspector and libraries load on demand after the route has started.
@@ -60,6 +60,30 @@ test('exports two static routes, one runtime, Worker bundles, and only listed as
     // The base theme of the page, which the Worker names as its first CSS URL, is copied beside the pages.
     const base = createRequire(import.meta.url).resolve('@gramlot/gramlot/themes/gramlot-base/theme.css');
     assert.equal(await readFile(join(output, 'themes/gramlot-base/theme.css'), 'utf8'), await readFile(base, 'utf8'));
+});
+
+test('every hosted icon and its weights reach setHostedIconAssets as data: URLs before the page mounts', async t => {
+    const {page, output} = await fixture(t);
+    await buildDirectory({pages: {index: page}, output});
+    const html = await readFile(join(output, 'index.html'), 'utf8');
+    const order = ['assets/standalone.js', 'assets/icon-assets.js', 'assets/workers/index.js'].map(file => html.indexOf(`src="./${file}"`));
+    assert.ok(order.every(index => index > 0) && order[0] < order[1] && order[1] < order[2], order.join());
+    const script = await readFile(join(output, 'assets/icon-assets.js'), 'utf8');
+    const given = [];
+    vm.runInNewContext(script, {document: 'the document', GramlotStandalone: {setHostedIconAssets: (...args) => given.push(args)}});
+    assert.equal(given.length, 1);
+    const [document, assets] = given[0];
+    assert.equal(document, 'the document');
+    const folder = dirname(createRequire(import.meta.url).resolve('@gramlot/gramlot/themes/gramlot-index/phosphor/names.json'));
+    const names = Object.keys(JSON.parse(await readFile(join(folder, 'names.json'), 'utf8')));
+    assert.deepEqual(Object.keys(assets), names);
+    for (const name of names) {
+        assert.deepEqual(Object.keys(assets[name]), HOSTED_ICON_WEIGHTS, name);
+        for (const weight of HOSTED_ICON_WEIGHTS) {
+            const file = weight === 'regular' ? join(folder, `${name}.svg`) : join(folder, 'weights', `${name}-${weight}.svg`);
+            assert.equal(assets[name][weight], 'data:image/svg+xml;base64,' + (await readFile(file)).toString('base64'), `${name} ${weight}`);
+        }
+    }
 });
 
 test('the theme of each page reaches the directory: the base theme, a css_theme, none; an asset keeps its path', async t => {

@@ -197,3 +197,10 @@ in the import map, where `loadLibrary` imports it on first use. The directory ex
 embeds them as well, in `assets/collections.js`, because a page opened from `file://`
 cannot import a module file. The single-file import map uses a generated CSP nonce while
 the runtime script remains hash-authorized. No `unsafe-inline` script policy is added.
+
+The directory export also writes `assets/icon-assets.js`. Each page loads it after
+`assets/standalone.js` and before its Worker script. It gives every hosted icon of the
+core (`themes/gramlot-index/phosphor`) and its weights `regular`, `thin`, `light` and
+`bold` to `setHostedIconAssets` as `data:` URLs. A page opened from `file://` cannot use
+a drawing file under the theme root as a CSS mask image. The single file sets no theme
+root, so its icons come from the runtime and it needs no such script.
