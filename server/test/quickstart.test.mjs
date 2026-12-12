@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fileURLToPath} from 'node:url';
 import {toTytx} from '@genrojs/tytx';
+import {readAnswer} from '@gramlot/gramlot/documents';
 const {startServer} = await import(globalThis.Bun ? '../src/bun.mjs' : '../src/node.mjs');
 
 const pages = fileURLToPath(new URL('./fixtures/quickstart/', import.meta.url));
@@ -25,7 +26,11 @@ test('quick start: the Hello page opens, its Source binds the field and the form
         const main = await fetch(app.url + config.rpcUrl, {method: 'POST', headers: {'content-type': 'application/json', cookie},
             body: toTytx({id: 'r1', pageId: config.pageId, contentType: 'source', name: 'main', params: {}})});
         assert.equal(main.status, 200);
-        const rows = JSON.parse(JSON.parse(await main.text()).value.replace(/::X$/, '')).rows;
+        // GC-230 §020: the envelope line, then the Source block; its rows are the lines between the block
+        // header and the line __totalrows.
+        const text = await main.text();
+        assert.equal(readAnswer(text)[1].length, 1);
+        const rows = text.split('\n').slice(2, -2).map(line => JSON.parse(line));
         const byTag = Object.fromEntries(rows.map(([, , tag, value, attributes]) => [tag, {value, attributes}]));
         assert.equal(byTag.div.attributes.datapath, 'person');
         assert.equal(byTag.label.value, 'Name');

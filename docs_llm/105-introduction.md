@@ -35,7 +35,7 @@ the `nameSyntax`, the stylesheet URLs (none in the single file) and the logic UR
 writes the CSS links, imports the logic, registers `Logic`, creates
 `window.gramlot`, starts; the Worker transport has no synchronous call: `callSync` throws and a
 `dataRemote` with `sync` reads asynchronously (synchronously over HTTP); `main` runs in the Worker; the window renders and binds;
-`dispose()` ends the Worker. Calls are the request/response envelopes of the server
+`dispose()` ends the Worker. Calls are request envelopes and JSONL answers of the server
 protocol (`source` for Source, `data` for endpoints). Declare Source fragments with `Page.registerSource` and mount them with `remote`;
 use `dataRpc` for endpoint values and `dataRemote` for lazy Data. See [Calling the server](https://github.com/gramlot-org/gramlot/blob/main/docs/public/098-server-calls.md#gc-095-100)
 and [Remote content and lazy Data](https://github.com/gramlot-org/gramlot/blob/main/docs/public/099-remote-content.md#gc-095-105).

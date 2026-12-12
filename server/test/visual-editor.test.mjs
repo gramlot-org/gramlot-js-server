@@ -4,7 +4,8 @@ import {mkdtemp, readFile, writeFile, rm, symlink, stat} from 'node:fs/promises'
 import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
 import {GramlotBuilder} from '@gramlot/gramlot';
-import {toTytx, fromTytx} from '@genrojs/tytx';
+import {toTytx} from '@genrojs/tytx';
+import {readAnswer} from '@gramlot/gramlot/documents';
 import {VisualEditorDocuments} from '../src/visual-editor.mjs';
 import {startGallery} from '../src/gallery.mjs';
 
@@ -80,12 +81,16 @@ test('configured gallery exposes document commands only on its editor and serves
         const reply = await fetch(app.url+config.rpcUrl,{method:'POST',headers:{'content-type':'application/json',cookie},
             body:toTytx({id:'editor',pageId:config.pageId,contentType,name,params})});
         assert.equal(reply.status,200);
-        return fromTytx(await reply.text());
+        // GC-230 §020: value is the Bag of the one block when the answer has one; text is the whole answer.
+        const text = await reply.text();
+        const [envelope, blocks] = readAnswer(text);
+        assert.ok(blocks.length <= 1);
+        return {...envelope, ...(blocks.length ? {value: blocks[0]} : {}), text};
     };
     const main = await call('source','main');
     assert.equal(main.error,undefined);
-    assert.match(toTytx(main.value),/codeDocument/);
-    assert.match(toTytx(main.value),/javascript/);
+    assert.match(main.text,/codeDocument/);
+    assert.match(main.text,/javascript/);
     const changed = content('From HTTP');
     const saved = await call('data','editor_document_save',{key:'page',content:changed,revision:document.revision});
     assert.equal(saved.error,undefined);

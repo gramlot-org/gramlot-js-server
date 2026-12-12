@@ -64,9 +64,9 @@ Block ID: **GS-130-015**.
   `data`, `src.remoteSource(node, method, params)`, `dispose()`. In the export,
   `rpc.transport` is the `WorkerTransport` and `dispose()` terminates the Worker.
 - `WorkerTransport` (`serverless/src/worker-transport.js`): `open(signal)` resolves
-  with `{pageId, title, resources, capabilities, nameSyntax}`; `call(text, signal)` sends a
-  request envelope (TYTX text) and resolves with the response envelope text, as the
-  core `HttpTransport`; `close(pageId)` sends the close message; `dispose(error)`;
+  with `{pageId, title, resources, capabilities, nameSyntax}`; `call(text, signal, contentType)`
+  sends a request envelope (TYTX text) and resolves with the JSONL answer text, as the
+  core `HttpTransport`; it ignores `contentType`, because the Worker has one channel; `close(pageId)` sends the close message; `dispose(error)`;
   `pending` (outstanding requests), `closed`. A Worker `error` or `messageerror`
   event disposes it and rejects every pending request. It declares no
   `supportsCallSync`: `gramlot.rpc.callSync` throws and a `dataRemote` with `sync`
@@ -83,11 +83,11 @@ Block ID: **GS-130-015**.
   | Window sends | Worker answers |
   | --- | --- |
   | `{id, open: true}` | `{id, open: {pageId, title, resources, capabilities: [], nameSyntax}}` |
-  | `{id, text}`, `text` the request envelope | `{id, text}`, `text` the response envelope of `call` |
+  | `{id, text}`, `text` the request envelope | `{id, text}`, `text` the JSONL [answer](https://gramlot.readthedocs.io/en/latest/docs/public/101-server-protocol.html#gc-101-020) of `call` |
   | `{pageId}`, no `id` | nothing; the page is closed |
 
   Outcomes (`page_expired`, `not_found`, `not_authenticated`, `not_authorized`,
-  `application_error`) travel inside the response envelope. A failed open, an
+  `application_error`) travel inside the answer envelope. A failed open, an
   envelope that `call` refuses (`InvalidRequest`) and an unknown message
   (`Unknown Worker message`) answer `{id, error: {name, message}}`. The owner is
   null; `auth` rules answer `not_authenticated`.

@@ -5,6 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {toTytx} from '@genrojs/tytx';
+import {readAnswer} from '@gramlot/gramlot/documents';
 import {GramlotServer, NAME_SYNTAX, Page, checkProtocol} from '@gramlot/gramlot/server';
 const {startServer} = await import(globalThis.Bun ? '../src/bun.mjs' : '../src/node.mjs');
 
@@ -45,21 +46,24 @@ test('real listener serves packaged runtime and the envelope on rpc; errors and 
         const call = async (contentType, name, {id = pageId, owner = 'alice', params = {}, ...fields} = {}) => {
             const response = await post('/gramlot/rpc', toTytx({id: 'r1', pageId: id, contentType, name, params, ...fields}), owner);
             assert.equal(response.status, 200);
-            assert.match(response.headers.get('content-type'), /^application\/json/);
-            // JSON.parse keeps the fragment document as its TYTX string.
-            const envelope = JSON.parse(await response.text());
+            assert.equal(response.headers.get('content-type'), 'application/jsonl');
+            assert.equal(response.headers.get('x-tytx-transport'), 'jsonl');
+            // GC-230 §020: the envelope line, then the Source as one Bag block; text is the whole answer.
+            const text = await response.text();
+            const [envelope, blocks] = readAnswer(text);
             assert.equal(envelope.id, 'r1');
             assert.equal(envelope.contentType, contentType);
-            return envelope;
+            assert.equal(blocks.length, envelope.error ? 0 : 1);
+            return {...envelope, text};
         };
-        assert.match((await call('source', 'main')).value, /Hello World/);
-        assert.match((await call('source', 'details')).value, /Remote HTML/);
+        assert.match((await call('source', 'main')).text, /Hello World/);
+        assert.match((await call('source', 'details')).text, /Remote HTML/);
         assert.equal((await call('source', 'main', {owner: 'bob'})).error.code, 'page_expired');
         for (const name of ['missing', 'constructor']) {
             assert.equal((await call('source', name)).error.code, 'not_found', name);
         }
         // No size limit: a large envelope is answered like any other.
-        assert.match((await call('source', 'main', {excess: 'a'.repeat(100000)})).value, /Hello World/);
+        assert.match((await call('source', 'main', {excess: 'a'.repeat(100000)})).text, /Hello World/);
         assert.equal((await fetch(app.url + '/gramlot/rpc')).status, 405);
         assert.equal((await fetch(app.url + '/missing')).status, 404);
         for (const [body, contentType, status] of [
@@ -77,7 +81,7 @@ test('real listener serves packaged runtime and the envelope on rpc; errors and 
         }
         const close = (owner = 'alice') => post('/gramlot/close', JSON.stringify({pageId}), owner);
         assert.equal((await close('bob')).status, 200);
-        assert.match((await call('source', 'main')).value, /Hello World/);
+        assert.match((await call('source', 'main')).text, /Hello World/);
         const closed = await close();
         assert.equal(closed.status, 200);
         assert.deepEqual(await closed.json(), {ok: true});
@@ -151,7 +155,9 @@ test('mount prefix: bootstrap URLs carry it once; requests carry it, outside it 
         const main = await fetch(app.url + argument.config.rpcUrl, {method: 'POST',
             headers: {'content-type': 'application/json', cookie: ownerCookie(opened)},
             body: toTytx({id: 'r1', pageId: argument.config.pageId, contentType: 'source', name: 'main', params: {}})});
-        assert.match(JSON.parse(await main.text()).value, /Hello/);
+        const mainText = await main.text();
+        assert.equal(readAnswer(mainText)[1].length, 1);
+        assert.match(mainText, /Hello/);
         for (const path of ['/', '/assets/gramlot.js', '/gramlot/rpc', '/index.css', '/application/', '/appx']) {
             assert.equal((await fetch(app.url + path)).status, 404, path);
         }
@@ -355,16 +361,17 @@ test('GC-230 §135: each browser is its own owner by the cookie gramlot_owner; o
                 const response = await fetch(app.url + rpcUrl, {method: 'POST',
                     headers: {'content-type': 'application/json', ...(cookie ? {cookie} : {})},
                     body: toTytx({id: 'r1', pageId, contentType: 'source', name: 'main', params: {}})});
-                return JSON.parse(await response.text());
+                const text = await response.text();
+                return {...readAnswer(text)[0], text};
             };
-            assert.match((await call(firstConfig, pair)).value, /Hello/);
+            assert.match((await call(firstConfig, pair)).text, /Hello/);
             assert.equal((await call(firstConfig)).error.code, 'page_expired');
             assert.equal((await call(firstConfig, `${pair}x`)).error.code, 'page_expired');
             assert.equal((await call(firstConfig, 'gramlot_owner=')).error.code, 'page_expired');
             // The browser that sends its cookie again keeps its value; a browser without one gets another.
             const again = await fetch(app.url + path, {headers: {cookie: pair}});
             assert.equal(ownerCookie(again), pair);
-            assert.match((await call(bootstrap(await again.text()).argument.config, pair)).value, /Hello/);
+            assert.match((await call(bootstrap(await again.text()).argument.config, pair)).text, /Hello/);
             const other = await fetch(app.url + path);
             assert.notEqual(ownerCookie(other), pair);
             assert.equal((await call(firstConfig, ownerCookie(other))).error.code, 'page_expired');
@@ -453,11 +460,12 @@ for (const [label, contentType, status] of [
                 const headers = {cookie, ...(contentType === null ? {} : {'content-type': contentType})};
                 const response = await fetch(app.url + path, {method: 'POST', headers, body});
                 assert.equal(response.status, status);
-                if (status === 200) {
+                if (status === 200 && path === '/gramlot/rpc') {
+                    assert.equal(response.headers.get('content-type'), 'application/jsonl');
+                    assert.equal(readAnswer(await response.text())[0].value, value);
+                } else if (status === 200) {
                     assert.match(response.headers.get('content-type'), /^application\/json/);
-                    const answer = await response.json();
-                    if (path === '/gramlot/rpc') assert.equal(answer.value, value);
-                    else assert.deepEqual(answer, {ok: true});
+                    assert.deepEqual(await response.json(), {ok: true});
                 } else {
                     assert.match(response.headers.get('content-type'), /^text\/plain/);
                     assert.equal(await response.text(), status === 415 ? 'Expected application/json' : 'Request body is not UTF-8');
@@ -468,9 +476,10 @@ for (const [label, contentType, status] of [
                     body: toTytx({id: 'alive', pageId, contentType: 'source', name: 'main', params: {}}),
                 });
                 assert.equal(after.status, 200);
-                const answer = await after.json();
+                const text = await after.text();
+                const [answer] = readAnswer(text);
                 if (path === '/gramlot/close' && status === 200) assert.equal(answer.error.code, 'page_expired');
-                else assert.match(answer.value, /Hello World/);
+                else assert.match(text, /Hello World/);
                 assert.deepEqual(failures, []);
             } finally {
                 await app.close();

@@ -42,7 +42,8 @@ Block ID: **GN-105-010**.
 3. Runtime from `/assets/gramlot.js` (installed core); the import map resolves
    `@gramlot/gramlot/page` of the logic module to it.
 4. `POST /gramlot/rpc` with the envelope `{id, pageId, contentType: 'source', name: 'main', params: {}}`
-   → `GramlotServer.call` → `main(root)` → `{id, contentType, value}`, `value` the Source as TYTX JSON.
+   → `GramlotServer.call` → `main(root)` → one JSONL [answer](https://gramlot.readthedocs.io/en/latest/docs/public/101-server-protocol.html#gc-101-020), `application/jsonl`: line 1
+   `{"__envelope": {id, contentType, __blocks}}`, then the Source as one Bag block.
 5. Runtime renders the DOM, installs Data declarations, starts bindings.
 6. Every other call: an envelope on `/gramlot/rpc`, `contentType` `source` (Source branch)
    or `data` (endpoint, `Page.registerEndpoint`, `dataRpc`); failures are outcomes in the

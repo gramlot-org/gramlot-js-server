@@ -39,9 +39,9 @@ export class GramlotWorkerServer extends GramlotServer {
     }
 
     /** The Worker realisation of GC-230 (Part C): {id, open: true} answers {id, open} with the
-     * bootstrap data, {id, text} (a request envelope) answers {id, text} with the response
-     * envelope, {pageId} without id closes the page. Failures of the open and InvalidRequest
-     * answer {id, error}; every other failure of a call is an outcome inside the envelope. */
+     * bootstrap data, {id, text} (a request envelope) answers {id, text} with the JSONL answer
+     * (GC-230 §020), {pageId} without id closes the page. Failures of the open and InvalidRequest
+     * answer {id, error}; every other failure of a call is an outcome inside the answer envelope. */
     async dispatch(message) {
         const {id} = message;
         if (id === undefined) {

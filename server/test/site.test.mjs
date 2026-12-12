@@ -7,6 +7,7 @@ import {mkdir, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {toTytx} from '@genrojs/tytx';
+import {readAnswer} from '@gramlot/gramlot/documents';
 const {Application, Site, createApplication, createSite, siteApplications, startServer, startSite} =
     await import(globalThis.Bun ? '../src/bun.mjs' : '../src/node.mjs');
 
@@ -80,7 +81,9 @@ async function call(url, cookie, pageId, name, params = {}) {
     const response = await fetch(url, {method: 'POST', headers: {'content-type': 'application/json', cookie},
         body: toTytx({id: 'r1', pageId, contentType: 'data', name, params})});
     assert.equal(response.status, 200);
-    return JSON.parse(await response.text()).value;
+    const [envelope, blocks] = readAnswer(await response.text());
+    assert.deepEqual(blocks, []);
+    return envelope.value;
 }
 
 test('siteApplications builds the applications with the longest mount first', async t => {

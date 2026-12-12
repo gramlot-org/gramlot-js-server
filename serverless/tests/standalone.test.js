@@ -2,13 +2,14 @@ import {loadStyles} from './styles.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {JSDOM} from 'jsdom';
-import {fromTytx, toTytx} from '@genrojs/tytx';
+import {toTytx} from '@genrojs/tytx';
+import {readAnswer} from '@gramlot/gramlot/documents';
 import {Page} from '@gramlot/gramlot/page';
 import {NAME_SYNTAX, NameSyntax} from '@gramlot/gramlot/server';
 import {GramlotWorkerServer} from '../src/gramlot-worker-server.js';
 import {WorkerServerAdapter} from '../src/worker-server-adapter.js';
 import {WorkerTransport} from '../src/worker-transport.js';
-import {Gramlot, ServerAdapter, getUuid} from '@gramlot/gramlot';
+import {Bag, Gramlot, ServerAdapter, getUuid} from '@gramlot/gramlot';
 import {files, libraries, mount, records} from './standard-collections.js';
 import {mount as mountPage} from '../src/standalone.js';
 
@@ -44,14 +45,16 @@ Hello.registerSource('broken');
 
 const document = () => loadStyles(new JSDOM('<div id="gramlot-root"></div>').window.document);
 
-/** The response envelope of one request envelope sent through transport.call. JSON.parse keeps a
- * fragment document as its TYTX string; decode = fromTytx decodes the value as well. */
-async function call(transport, pageId, contentType, name, params = {}, {signal, decode = JSON.parse} = {}) {
+/** The answer envelope of one request envelope sent through transport.call (GC-230 §020): value is the
+ * Bag of the one block when the answer has one; text is the whole JSONL answer. */
+async function call(transport, pageId, contentType, name, params = {}, {signal} = {}) {
     const id = crypto.randomUUID();
-    const response = decode(await transport.call(toTytx({id, pageId, contentType, name, params}), signal));
+    const text = await transport.call(toTytx({id, pageId, contentType, name, params}), signal);
+    const [response, blocks] = readAnswer(text);
     assert.equal(response.id, id);
     assert.equal(response.contentType, contentType);
-    return response;
+    assert.ok(blocks.length <= 1);
+    return {...response, ...(blocks.length ? {value: blocks[0]} : {}), text};
 }
 
 test('Worker server uses shared main/Source execution, typed Source and normal live rendering', async () => {
@@ -93,7 +96,7 @@ test('aborted Worker request drops its late reply without cancelling another req
     await assert.rejects(pending, {name: 'AbortError'});
     assert.equal(transport.pending.size, 0);
     release();
-    assert.match((await call(transport, pageId, 'source', 'main')).value, /Hello Worker/);
+    assert.match((await call(transport, pageId, 'source', 'main')).text, /Hello Worker/);
     transport.dispose();
 });
 
@@ -350,8 +353,8 @@ test('GC-230 §205: the envelope part of the conformance list (items 10, 12-16) 
     const {pageId, capabilities} = await transport.open();
     assert.deepEqual(capabilities, ['upload']);
     assert.match(pageId, /^Z[0-9A-Za-z]{21}$/);
-    // 10 · source/main: an envelope echoing id and contentType, the fragment document as a string.
-    assert.equal(typeof (await call(transport, pageId, 'source', 'main')).value, 'string');
+    // 10 · source/main: an answer echoing id and contentType, the Source as one Bag block.
+    assert.ok((await call(transport, pageId, 'source', 'main')).value instanceof Bag);
     // 12 · outcomes of an unknown page, fragment and endpoint, and of data/main.
     const code = async (...args) => (await call(transport, ...args)).error?.code;
     assert.equal(await code(getUuid(), 'source', 'main'), 'page_expired');
@@ -359,10 +362,10 @@ test('GC-230 §205: the envelope part of the conformance list (items 10, 12-16) 
     assert.equal(await code(pageId, 'data', 'gramlot_conformance_missing'), 'not_found');
     assert.equal(await code(pageId, 'data', 'main'), 'not_found');
     // 13 · a fragment with params; an endpoint answering typed values, a date included.
-    assert.match((await call(transport, pageId, 'source', 'check_fragment', {text: 'gramlot-conformance'})).value,
+    assert.match((await call(transport, pageId, 'source', 'check_fragment', {text: 'gramlot-conformance'})).text,
         /gramlot-conformance/);
     for (const value of [3, 'x', new Date(Date.UTC(2020, 0, 1))]) {
-        assert.deepEqual((await call(transport, pageId, 'data', 'check_endpoint', {value}, {decode: fromTytx})).value, value);
+        assert.deepEqual((await call(transport, pageId, 'data', 'check_endpoint', {value})).value, value);
     }
     // 14 · auth is closed without the auth capability; 15 · a raising endpoint is application_error.
     assert.equal(await code(pageId, 'data', 'check_endpoint_auth'), 'not_authenticated');

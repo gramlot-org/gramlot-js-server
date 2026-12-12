@@ -61,7 +61,8 @@ browser:
    asynchronously. Over HTTP it reads synchronously.
 4. The start sends the request envelope of `main` to the Worker, the same envelope a
    server receives on `/gramlot/rpc`. The Worker passes it to `GramlotServer.call`,
-   which runs `Page.main` and answers with the response envelope holding the Source.
+   which runs `Page.main` and answers with the JSONL answer: the envelope line, then the
+   Source as one Bag block.
    The window renders the DOM and binds the Data.
 5. Every other call is an envelope as well: `contentType: 'source'` builds a Source
    branch, `contentType: 'data'` runs an endpoint (`Page.registerEndpoint`), by

@@ -19,8 +19,9 @@ export class WorkerTransport {
 
     /** The bootstrap data {pageId, title, resources, capabilities} of a new page. */
     open(signal) { return this.request({open: true}, signal); }
-    /** Send the request envelope text; resolves with the response envelope text, as HttpTransport. */
-    call(text, signal) { return this.request({text}, signal); }
+    /** Send the request envelope text; resolves with the JSONL answer text, as HttpTransport. The Worker
+     * has one channel: contentType, the third argument of RpcTransport.call, does not change it. */
+    call(text, signal, _contentType) { return this.request({text}, signal); }
     /** Send one binary block. The shared upload engine reports progress from confirmed offsets. */
     upload(request, _onProgress, signal) { return this.request({upload:request}, signal); }
     /** The close message {pageId}, sent without waiting for an answer. */

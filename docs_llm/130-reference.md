@@ -43,13 +43,13 @@ Block ID: **GS-130-015**.
 `globalThis.gramlot`. `Gramlot`: `state` (`'started'`), `src.source`, `data`,
 `src.remoteSource(node, method, params)`, `dispose()` (terminates the Worker),
 `rpc.transport`. `WorkerTransport`: `open(signal)` → `{pageId, title, resources, capabilities, nameSyntax}`,
-`call(text, signal)` → response envelope text (as `HttpTransport`), `close(pageId)`, `dispose(error)`,
+`call(text, signal, contentType)` → JSONL answer text (as `HttpTransport`; `contentType` ignored), `close(pageId)`, `dispose(error)`,
 `pending`, `closed`; Worker `error`/`messageerror` dispose it; no `supportsCallSync` (`callSync` throws, a
 `dataRemote` with `sync` reads asynchronously). `WorkerServerAdapter` (`serverless/src/worker-server-adapter.js`,
 not an entry): the core `ServerAdapter` whose `createTransport()` returns that transport. `GramlotWorkerServer`:
 extends core `GramlotServer`, Part C of the [server protocol](https://gramlot.readthedocs.io/en/latest/docs/public/101-server-protocol.html) over `postMessage`: `{id, open: true}` →
-`{id, open: {pageId, title, resources, capabilities: [], nameSyntax}}`; `{id, text}` → `{id, text}` (envelopes
-of `call`); `{pageId}` without `id` closes. Outcomes inside the envelope; failed open,
+`{id, open: {pageId, title, resources, capabilities: [], nameSyntax}}`; `{id, text}` → `{id, text}` (request envelope,
+JSONL answer of `call`); `{pageId}` without `id` closes. Outcomes inside the envelope; failed open,
 `InvalidRequest`, `Unknown Worker message` → `{id, error: {name, message}}`. Owner null.
 Declare Source fragments with `Page.registerSource` and mount them with `remote`;
 use `dataRpc` for endpoint values and `dataRemote` for lazy Data. See [Calling the server](https://github.com/gramlot-org/gramlot/blob/main/docs/public/098-server-calls.md#gc-095-100)

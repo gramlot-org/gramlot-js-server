@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {fromTytx, toTytx} from '@genrojs/tytx';
+import {toTytx} from '@genrojs/tytx';
+import {readAnswer} from '@gramlot/gramlot/documents';
 import {Page} from '@gramlot/gramlot/page';
 import {UploadTarget} from '@gramlot/gramlot/server';
 import {GramlotWorkerServer} from '../src/gramlot-worker-server.js';
@@ -20,7 +21,9 @@ function channel(PageClass) {
     return new WorkerTransport(worker);
 }
 async function control(transport, pageId, name, params) {
-    return fromTytx(await transport.call(toTytx({id:crypto.randomUUID(), pageId, contentType:'upload', name, params})));
+    const [envelope, blocks] = readAnswer(await transport.call(toTytx({id:crypto.randomUUID(), pageId, contentType:'upload', name, params})));
+    assert.deepEqual(blocks, []);
+    return envelope;
 }
 
 test('Worker checkpoints ordered blocks with metadata and refuses replay after completion', async () => {
