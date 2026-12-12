@@ -6,7 +6,7 @@ import {collectionBundle, libraryBundles} from './collection-bundle.js';
 import {build as bundle} from 'esbuild';
 import {runtimeNotices} from './runtime-notices.js';
 import {markdownBundlePlugin} from './markdown-bundle.js';
-import {checkPage, loadPage, logicBundle, logicModule, pageStyleUrls, pageStylesheet, workerBundle} from './bundles.js';
+import {checkPage, collectionStylesheets, loadPage, logicBundle, logicModule, pageStyleUrls, pageStylesheet, workerBundle} from './bundles.js';
 import {HtmlBuilder} from '@genrojs/builders';
 import {copyFile, mkdir, readdir, readFile, realpath, rename, rm, stat, writeFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
@@ -210,6 +210,10 @@ export async function buildDirectory({pages, output, assets = [], collections = 
         if (!copies.some(asset=>asset.target===target)) copies.push({source:fileURLToPath(file),target});
     }
     for (const [, {module}] of Object.entries(loaded)) {
+        for (const {url, file} of collectionStylesheets(module.Page)) {
+            const target = url.slice(1);
+            if (!copies.some(asset => asset.target === target)) copies.push({source: file, target});
+        }
         for (const url of pageStyleUrls(module.Page)) {
             const target = url.slice(1);
             if (!url.startsWith('/themes/') || copies.some(asset => asset.target === target)) continue;

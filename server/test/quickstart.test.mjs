@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fileURLToPath} from 'node:url';
 import {toTytx} from '@genrojs/tytx';
+import {GramlotServer} from '@gramlot/gramlot/server';
 const {startServer} = await import(globalThis.Bun ? '../src/bun.mjs' : '../src/node.mjs');
 
 const pages = fileURLToPath(new URL('./fixtures/quickstart/', import.meta.url));
@@ -20,7 +21,8 @@ test('quick start: the Hello page opens, its Source binds the field and the form
             const response = await fetch(app.url + collection.url);
             assert.equal(response.status,200,collection.name);
         }
-        assert.deepEqual({...resources,collections:[]}, {collections: [], css: ['/themes/gramlot-base/theme.css', '/index.css'], js: [{url: '/index_aux.js', group: null}]});
+        assert.deepEqual({...resources,collections:[]}, {collections: [], css: ['/themes/gramlot-base/theme.css',
+            ...new GramlotServer().collections.flatMap(({css}) => css ?? []), '/index.css'], js: [{url: '/index_aux.js', group: null}]});
         const cookie = opened.headers.getSetCookie()[0].split(';')[0];
         const main = await fetch(app.url + config.rpcUrl, {method: 'POST', headers: {'content-type': 'application/json', cookie},
             body: toTytx({id: 'r1', pageId: config.pageId, contentType: 'source', name: 'main', params: {}})});

@@ -60,7 +60,7 @@ Script allowed by the hash of its final bytes (a changed byte blocks the start;
 checked by `serverless/scripts/verify_worker_sentinel_browser.mjs`); `blob:` for Worker and
 logic module; no `'unsafe-inline'`; `'unsafe-eval'` compiles the inline code of the Source
 received from the Worker: named logic and inline code run; code written later is refused
-([Troubleshooting](140-troubleshooting.md)); `<style>` (from `Page.css`, `<name>.css`) and `style` attributes; `data:`/`blob:` images;
+([Troubleshooting](140-troubleshooting.md)); `<style>` (from the theme, the CSS of the collections, `Page.css`, `<name>.css`) and `style` attributes; `data:`/`blob:` images;
 fonts embedded as `data:` URLs only;
 connections open (`connect-src *`) until a page can declare its own policy. Only
 profile; not an option of `build`.
@@ -90,9 +90,9 @@ Block ID: **GS-120-025**.
 pageTtl = 1800, maxPages = 1000, …})` (`@gramlot/gramlot-serverless/gramlot-worker-server`), in
 the Worker. The exporter
 writes the entry itself; options matter for custom Worker bundles. Also `cssTheme` (base theme as a CSS URL
-when `inlineCss` is false; the exporter itself inlines or copies the theme of each page) and `collections`
+when `inlineCss` is false; the exporter itself inlines or copies the theme and the CSS of the collections of each page) and `collections`
 (section 090). Other core `GramlotServer` options are server URLs. One page (`/`); `resolveResources` returns `Page.css`, the
-page stylesheet (none with `inlineCss`, which also leaves out the theme) and the logic URL.
+page stylesheet (none with `inlineCss`, which also leaves out the theme and the CSS of the collections) and the logic URL.
 
 <a id="gs-120-090"></a>
 ## 090 · Application component collections

@@ -18,6 +18,14 @@ export class GramlotWorkerServer extends GramlotServer {
         this.scope.addEventListener('message', event => this.dispatch(event.data));
     }
 
+    /** The page registration of the core; with inlineCss its resources carry no CSS URL, because the
+     * document already holds every stylesheet: the theme, the CSS of the collections and Page.css. */
+    async registerPage(path, options) {
+        const registered = await super.registerPage(path, options);
+        if (this.inlineCss) registered.resources.css = [];
+        return registered;
+    }
+
     /** The CSS URL of the theme of the page: none with inlineCss, where the document already holds it. */
     themeCss(PageClass) {
         return this.inlineCss ? [] : super.themeCss(PageClass);

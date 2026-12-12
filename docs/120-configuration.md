@@ -93,7 +93,8 @@ connect-src *; base-uri 'none'; form-action 'none'
   runs only the inline code received with the Source; code written later in the
   page is refused ([Troubleshooting](140-troubleshooting.md)).
 - Styles: `<style>` elements and `style` attributes (`'unsafe-inline'` for
-  styles only); the build writes `Page.css` and `<name>.css` as `<style>`.
+  styles only); the build writes the theme, the CSS of the collections of the page,
+  `Page.css` and `<name>.css` as `<style>`, in this order.
   Images: `data:` and `blob:` URLs only.
 - Fonts must be embedded as `data:` URLs. The browser can load them offline.
 - Connections are open (`connect-src *`): `fetch`, `XMLHttpRequest` and WebSocket
@@ -140,10 +141,10 @@ Worker entry itself, so these options are relevant to custom Worker bundles only
 | --- | --- | --- | --- |
 | `logic` | string or `null` | `null` | URL that names the page logic module, returned in the `open` resources with group `null`. |
 | `stylesheet` | string or `null` | `null` | URL of the page stylesheet, returned after `Page.css`. |
-| `inlineCss` | boolean | `false` | The document holds the stylesheets, the theme included: no CSS URL is returned. The single file sets it. |
+| `inlineCss` | boolean | `false` | The document holds the stylesheets, the theme and the CSS of the collections included: no CSS URL is returned. The single file sets it. |
 | `pageTtl` | number (seconds) | `1800` | Core `GramlotServer` option: the registered page expires after it. |
 | `maxPages` | integer | `1000` | Core `GramlotServer` option: registry capacity. |
-| `cssTheme` | string or `false` | `'gramlot-base'` | Core `GramlotServer` option: the base theme returned as a CSS URL when `inlineCss` is false; the exporter itself inlines or copies the theme of each page. |
+| `cssTheme` | string or `false` | `'gramlot-base'` | Core `GramlotServer` option: the base theme returned as a CSS URL when `inlineCss` is false; the exporter itself inlines or copies the theme and the CSS of the collections of each page. |
 | `collections` | array | `[]` | Core `GramlotServer` option: application component collections (section 090). |
 
 The remaining core `GramlotServer` options describe server URLs and have no effect in a

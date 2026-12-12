@@ -2,7 +2,7 @@ import {build as bundle} from 'esbuild';
 import {absentPackagePlugin, libraryPlugin} from '@gramlot/gramlot/build-plugins';
 import {coreAssetPlugin} from './collection-assets.js';
 import {GramlotServer} from '@gramlot/gramlot/gramlot-server';
-import {InvalidResourceName, parseRequires} from '@gramlot/gramlot/server';
+import {InvalidResourceName, collectionAssets, parseRequires} from '@gramlot/gramlot/server';
 import * as core from '@gramlot/gramlot';
 import * as corePage from '@gramlot/gramlot/page';
 import {realpath, stat} from 'node:fs/promises';
@@ -81,24 +81,49 @@ export async function pageStylesheet(page) {
     return await isFile(file) ? file : null;
 }
 
+/** The stylesheets of the collections of a page that are packaged with the core, in the order of
+ * GramlotServer.registerPage: each URL `<artifact>/<path>` of collection.css is the file `<path>` of the
+ * prepared artifact. A collection that is not packaged with the core has no entry. */
+export function collectionStylesheets(PageClass) {
+    const server = new GramlotServer();
+    const entries = new Map(collectionAssets().map(({url, file}) => [url, fileURLToPath(file)]));
+    const stylesheets = [];
+    for (const collection of server.pageCollections(PageClass)) {
+        const entry = entries.get(collection.module);
+        if (!entry) continue;
+        const hostRoot = collection.module.slice(0, -'assets/index.js'.length);
+        for (const url of collection.css ?? []) {
+            if (!url.startsWith(hostRoot)) throw new Error('Collection stylesheet escapes its artifact');
+            stylesheets.push({url, file: join(dirname(dirname(entry)), ...url.slice(hostRoot.length).split('/'))});
+        }
+    }
+    return stylesheets;
+}
+
 /** The URLs of the CSS of a page, in load order: its theme (GramlotServer.themeCss, the base theme unless
- * the page sets Page.css_theme), then Page.css. A repeated URL stays once, in its last position, as the Worker
- * returns them. */
+ * the page sets Page.css_theme), then the CSS of its collections, then Page.css. A repeated URL stays once,
+ * in its last position, as the Worker returns them. */
 export function pageStyleUrls(PageClass) {
     if (!Array.isArray(PageClass.css) || PageClass.css.some(url => typeof url !== 'string')) {
         throw new TypeError('Standalone Page.css must be an array of strings');
     }
-    const urls = [...new GramlotServer().themeCss(PageClass), ...PageClass.css];
+    const urls = [...new GramlotServer().themeCss(PageClass), ...collectionStylesheets(PageClass).map(({url}) => url),
+        ...PageClass.css];
     return urls.filter((url, index) => urls.lastIndexOf(url) === index);
 }
 
 /** The files of the CSS of one file: the theme and /themes/… of Page.css from the @gramlot/gramlot package,
- * any other URL of Page.css from the folder of the page; then foo.css. A repeated file stays once, in its last
- * position. */
+ * the CSS of the collections from their prepared artifacts, any other URL of Page.css from the folder of the
+ * page; then foo.css. A repeated file stays once, in its last position. */
 export async function inlineStylesheets(page, PageClass) {
     const folder = await realpath(dirname(page));
+    const collections = new Map(collectionStylesheets(PageClass).map(({url, file}) => [url, file]));
     const files = [];
     for (const url of pageStyleUrls(PageClass)) {
+        if (collections.has(url)) {
+            files.push(collections.get(url));
+            continue;
+        }
         if (/^[a-z][a-z0-9+.-]*:/i.test(url) || url.startsWith('//')) {
             throw new TypeError(`One file cannot include the stylesheet ${url}: only local files are inlined`);
         }
