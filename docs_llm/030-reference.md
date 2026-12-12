@@ -18,6 +18,11 @@ pages. `Page`: `@gramlot/gramlot/page`; `GramlotServer`, `GramlotFileServer`:
 `@gramlot/gramlot/server`. No command. Optional peer
 `@gramlot/gramlot-examples` for `startGallery` and `stage` (`src/gallery.mjs`, not exported).
 `stage(folder, catalogs, prefix)` writes one gallery into a folder and returns its assets.
+Optional peer `@asqueel/asqueel-js` for `db/asqueel` → `AsqueelSelect` (Python
+`gramlot_py_server.db.asqueel`), `db/asqueel-relations` → `AsqueelRelations` (endpoint `relation_tree`,
+`static relationRoots`, model of `this.database`), `relationTree`, `relationLevel`, and `gallery/base/asqueel` →
+`openInvoiceSelectors()` (read-only PostgreSQL, PG environment, default database `gramlot_base_asqueel`;
+returns `selectors`, `queries`, `close`).
 
 <a id="gn-130-010"></a>
 

@@ -11,30 +11,38 @@
   "homepage": "https://gramlot-js-server.readthedocs.io/",
   "type": "module",
   "scripts": {
-    "test": "node --test test/server.test.mjs test/quickstart.test.mjs test/gallery.test.mjs test/collection-resources.test.mjs test/visual-editor.test.mjs test/storage.test.mjs test/site.test.mjs",
-    "test:coverage": "mkdir -p coverage && node --test --experimental-test-coverage --test-coverage-include='src/**' --test-reporter=lcov --test-reporter-destination=coverage/lcov.info --test-reporter=spec --test-reporter-destination=stdout test/server.test.mjs test/quickstart.test.mjs test/gallery.test.mjs test/collection-resources.test.mjs test/visual-editor.test.mjs test/storage.test.mjs test/site.test.mjs"
+    "test": "node --test test/server.test.mjs test/quickstart.test.mjs test/gallery.test.mjs test/collection-resources.test.mjs test/visual-editor.test.mjs test/storage.test.mjs test/site.test.mjs test/asqueel.test.mjs",
+    "test:coverage": "mkdir -p coverage && node --test --experimental-test-coverage --test-coverage-include='src/**' --test-reporter=lcov --test-reporter-destination=coverage/lcov.info --test-reporter=spec --test-reporter-destination=stdout test/server.test.mjs test/quickstart.test.mjs test/gallery.test.mjs test/collection-resources.test.mjs test/visual-editor.test.mjs test/storage.test.mjs test/site.test.mjs test/asqueel.test.mjs"
   },
   "engines": {
     "node": ">=22"
   },
   "peerDependencies": {
     "@gramlot/gramlot": "*",
-    "@gramlot/gramlot-examples": "*"
+    "@gramlot/gramlot-examples": "*",
+    "@asqueel/asqueel-js": ">=0.10.0 <0.11.0"
   },
   "peerDependenciesMeta": {
     "@gramlot/gramlot-examples": {
+      "optional": true
+    },
+    "@asqueel/asqueel-js": {
       "optional": true
     }
   },
   "devDependencies": {
     "@genrojs/tytx": "*",
-    "@gramlot/gramlot-examples": "*"
+    "@gramlot/gramlot-examples": "*",
+    "@asqueel/asqueel-js": ">=0.10.0 <0.11.0"
   },
   "exports": {
     "./node": "./src/node.mjs",
     "./bun": "./src/bun.mjs",
     "./storage": "./src/storage.mjs",
-    "./visual-editor": "./src/visual-editor.mjs"
+    "./visual-editor": "./src/visual-editor.mjs",
+    "./db/asqueel": "./src/db/asqueel.mjs",
+    "./db/asqueel-relations": "./src/db/asqueel-relations.mjs",
+    "./gallery/base/asqueel": "./gallery/base/asqueel.mjs"
   },
   "files": [
     "src",
