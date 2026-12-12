@@ -27,6 +27,7 @@
     }
   },
   "devDependencies": {
+    "@genrojs/bag": "*",
     "@genrojs/tytx": "*",
     "@gramlot/gramlot-examples": "*"
   },

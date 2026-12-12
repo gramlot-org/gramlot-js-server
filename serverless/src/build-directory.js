@@ -1,3 +1,4 @@
+import {HOSTED_ICON_WEIGHTS} from '@gramlot/gramlot';
 import {collectionAssets} from '@gramlot/gramlot/server';
 import {absentPackagePlugin, libraryPlugin} from '@gramlot/gramlot/build-plugins';
 import {coreAssetPlugin} from './collection-assets.js';
@@ -6,7 +7,7 @@ import {collectionBundle, libraryBundles} from './collection-bundle.js';
 import {build as bundle} from 'esbuild';
 import {runtimeNotices} from './runtime-notices.js';
 import {markdownBundlePlugin} from './markdown-bundle.js';
-import {checkPage, loadPage, logicBundle, logicModule, pageStyleUrls, pageStylesheet, workerBundle} from './bundles.js';
+import {checkPage, collectionStylesheets, loadPage, logicBundle, logicModule, pageStyleUrls, pageStylesheet, workerBundle} from './bundles.js';
 import {HtmlBuilder} from '@genrojs/builders';
 import {copyFile, mkdir, readdir, readFile, realpath, rename, rm, stat, writeFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
@@ -61,6 +62,7 @@ function validate({pages, output, assets}) {
     if (!Array.isArray(assets)) throw new TypeError('assets must be an array');
     const generated = [
         'index.html', 'app.webmanifest', 'assets/standalone.js', 'assets/runtime-notices.json', 'assets/collections.js',
+        'assets/icon-assets.js',
         ...entries.map(([route]) => `assets/workers/${route}.js`),
         ...entries.filter(([route]) => route !== 'index').map(([route]) => `${route}/index.html`),
     ];
@@ -101,6 +103,23 @@ async function missing(path) {
     }
 }
 
+/** The script assets/icon-assets.js: every hosted icon of the core and its weights as data: URLs, given to
+ * setHostedIconAssets before the page mounts. A page opened from file: cannot use a drawing file under the theme
+ * root as a CSS mask image, because the browser refuses it. */
+async function hostedIconScript() {
+    const folder = dirname(fromBrowser.resolve('@gramlot/gramlot/themes/gramlot-index/phosphor/names.json'));
+    const names = JSON.parse(await readFile(join(folder, 'names.json'), 'utf8'));
+    const assets = {};
+    for (const name of Object.keys(names)) {
+        assets[name] = {};
+        for (const weight of HOSTED_ICON_WEIGHTS) {
+            const file = weight === 'regular' ? join(folder, `${name}.svg`) : join(folder, 'weights', `${name}-${weight}.svg`);
+            assets[name][weight] = 'data:image/svg+xml;base64,' + (await readFile(file)).toString('base64');
+        }
+    }
+    return `GramlotStandalone.setHostedIconAssets(document, ${JSON.stringify(assets)});\n`;
+}
+
 function documentFor(route, PageClass) {
     const relativeRoot = route === 'index' ? './' : '../'.repeat(route.split('/').length);
     const document = new HtmlBuilder();
@@ -112,6 +131,7 @@ function documentFor(route, PageClass) {
     const body = html.body();
     body.div({id: 'gramlot-root'});
     body.script(null, {src: `${relativeRoot}assets/standalone.js`});
+    body.script(null, {src: `${relativeRoot}assets/icon-assets.js`});
     body.script(null, {src: `${relativeRoot}assets/collections.js`});
     body.script(null, {src: `${relativeRoot}assets/workers/${route}.js`});
     return '<!doctype html>' + document.render();
@@ -210,6 +230,10 @@ export async function buildDirectory({pages, output, assets = [], collections = 
         if (!copies.some(asset=>asset.target===target)) copies.push({source:fileURLToPath(file),target});
     }
     for (const [, {module}] of Object.entries(loaded)) {
+        for (const {url, file} of collectionStylesheets(module.Page)) {
+            const target = url.slice(1);
+            if (!copies.some(asset => asset.target === target)) copies.push({source: file, target});
+        }
         for (const url of pageStyleUrls(module.Page)) {
             const target = url.slice(1);
             if (!url.startsWith('/themes/') || copies.some(asset => asset.target === target)) continue;
@@ -247,6 +271,7 @@ export async function buildDirectory({pages, output, assets = [], collections = 
         // The libraries load as blob modules: an export opened from file:// cannot import a module file.
         Object.assign(collectionModules, await libraryBundles(registry, declared,
             new Map(copies.map(({source, target}) => ['/' + target, source]))));
+        await writeFile(join(stage, 'assets/icon-assets.js'), await hostedIconScript());
         await writeFile(join(stage, 'assets/collections.js'),
             `const gramlotCollectionModules = ${JSON.stringify(collectionModules)};\n`);
         for (const [route, page] of entries) {

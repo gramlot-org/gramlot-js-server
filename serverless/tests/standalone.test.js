@@ -10,7 +10,7 @@ import {GramlotWorkerServer} from '../src/gramlot-worker-server.js';
 import {WorkerServerAdapter} from '../src/worker-server-adapter.js';
 import {WorkerTransport} from '../src/worker-transport.js';
 import {Bag, Gramlot, ServerAdapter, getUuid} from '@gramlot/gramlot';
-import {files, libraries, mount, records} from './standard-collections.js';
+import {collectionCss, files, libraries, mount, records} from './standard-collections.js';
 import {mount as mountPage} from '../src/standalone.js';
 
 const BASE_THEME = '/themes/gramlot-base/theme.css';
@@ -118,7 +118,7 @@ test('Worker rejects unknown messages, invalid envelopes, unsupported pages and 
     }
     class Styled extends Hello { static css = ['/theme.css', '/runner.css']; }
     const styled = channel(Styled);
-    assert.deepEqual((await styled.transport.open()).resources, {css: [BASE_THEME, ...Styled.css], js: [], collections: records, libraries});
+    assert.deepEqual((await styled.transport.open()).resources, {css: [BASE_THEME, ...collectionCss, ...Styled.css], js: [], collections: records, libraries});
     styled.transport.dispose();
     const {transport} = channel(Hello);
     await assert.rejects(transport.request({operation: 'main'}), {name: 'TypeError', message: 'Unknown Worker message'});
@@ -204,7 +204,7 @@ test('PageBootstrap writes Page.css links and receives the Worker transport in i
     const app = await mount({workerUrl: 'page-worker.js', document: doc});
     assert.equal(doc.title, 'Gramlot');
     assert.deepEqual([...doc.querySelectorAll('link[rel="stylesheet"]')].map(link => link.getAttribute('href')),
-        [BASE_THEME, ...Styled.css]);
+        [BASE_THEME, ...collectionCss, ...Styled.css]);
     assert.equal(doc.querySelector('h1').textContent, 'Hello Worker');
     assert.equal(app.rpc.transport, doc.defaultView.gramlot.rpc.transport);
     assert.equal(app.rpc.transport.worker, endpoints[0].worker);
@@ -291,7 +291,8 @@ test('explicit assetRoot resolves declared root CSS inside a local export direct
     const doc = document();
     const app = await mount({workerUrl: 'page-worker.js', document: doc, assetRoot: 'file:///export/site/'});
     assert.deepEqual([...doc.querySelectorAll('link[rel="stylesheet"]')].map(link => link.href),
-        ['file:///export/site/themes/gramlot-base/theme.css', 'file:///export/site/themes/theme.css']);
+        ['file:///export/site/themes/gramlot-base/theme.css', ...collectionCss.map(url => 'file:///export/site' + url),
+            'file:///export/site/themes/theme.css']);
     app.dispose();
     assert.equal(endpoints[0].terminated(), true);
 
@@ -312,16 +313,16 @@ test('the Worker returns the theme, Page.css, then the same-name stylesheet, and
     class Listed extends Hello { static css = [BASE_THEME, '/theme.css']; }
     const linked = channel(Styled, {stylesheet: '/assets/styles/index.css', logic: '/index.js'});
     assert.deepEqual((await linked.transport.open()).resources,
-        {css: [BASE_THEME, '/theme.css', '/assets/styles/index.css'], js: [{url: '/index.js', group: null}], collections: records, libraries});
+        {css: [BASE_THEME, ...collectionCss, '/theme.css', '/assets/styles/index.css'], js: [{url: '/index.js', group: null}], collections: records, libraries});
     linked.transport.dispose();
-    for (const [PageClass, css] of [[Compact, ['/themes/gramlot-compact/theme.css', '/theme.css']],
-        [Bare, ['/theme.css']], [Listed, [BASE_THEME, '/theme.css']]]) {
+    for (const [PageClass, css] of [[Compact, ['/themes/gramlot-compact/theme.css', ...collectionCss, '/theme.css']],
+        [Bare, [...collectionCss, '/theme.css']], [Listed, [...collectionCss, BASE_THEME, '/theme.css']]]) {
         const themed = channel(PageClass);
         assert.deepEqual((await themed.transport.open()).resources.css, css, PageClass.name);
         themed.transport.dispose();
     }
     const base = channel(Styled, {cssTheme: false});
-    assert.deepEqual((await base.transport.open()).resources.css, ['/theme.css']);
+    assert.deepEqual((await base.transport.open()).resources.css, [...collectionCss, '/theme.css']);
     base.transport.dispose();
     for (const PageClass of [Styled, Compact, Listed]) {
         const inline = channel(PageClass, {stylesheet: '/assets/styles/index.css', inlineCss: true});

@@ -8,6 +8,8 @@ import {toTytx} from '@genrojs/tytx';
 import {readAnswer} from '@gramlot/gramlot/documents';
 import {GramlotServer, NAME_SYNTAX, Page, checkProtocol} from '@gramlot/gramlot/server';
 const {startServer} = await import(globalThis.Bun ? '../src/bun.mjs' : '../src/node.mjs');
+/** The CSS of the standard collections, as the core puts it after the theme of every page. */
+const collectionCss = (prefix = '') => new GramlotServer().collections.flatMap(({css}) => css ?? []).map(url => prefix + url);
 
 class HtmlPage extends Page {
     main(root) { root.h1('Hello World'); }
@@ -146,7 +148,7 @@ test('mount prefix: bootstrap URLs carry it once; requests carry it, outside it 
         assert.deepEqual(argument.config, {pageId: argument.config.pageId, rpcUrl: '/app/gramlot/rpc',
             closeUrl: '/app/gramlot/close', rootId: 'gramlot-root', capabilities: [], nameSyntax: NAME_SYNTAX.toJSON()});
         assert.deepEqual(argument.resources, {
-            collections: new GramlotServer().collections.map(({name,module,buildId})=>({name,url:"/app"+module,buildId})), css: ['/app/themes/gramlot-base/theme.css', '/app/themes/theme.css', 'local.css', 'https://cdn.example/remote.css',
+            collections: new GramlotServer().collections.map(({name,module,buildId})=>({name,url:"/app"+module,buildId})), css: ['/app/themes/gramlot-base/theme.css', ...collectionCss('/app'), '/app/themes/theme.css', 'local.css', 'https://cdn.example/remote.css',
                 '/app/assets/app.css', '/app/index.css'],
             js: [{url: '/app/index_aux.js', group: null}],
         });
@@ -247,7 +249,7 @@ export class Page extends BasePage { main(root) { root.h1('One module'); } }
     const app = await startServer({pages: folder});
     try {
         const {argument} = bootstrap(await (await fetch(app.url + '/single')).text());
-        assert.deepEqual(argument.resources, {collections: new GramlotServer().collections.map(({name,module,buildId})=>({name,url:module,buildId})), css: ['/themes/gramlot-base/theme.css'], js: [{url: '/single_aux.js', group: null}]});
+        assert.deepEqual(argument.resources, {collections: new GramlotServer().collections.map(({name,module,buildId})=>({name,url:module,buildId})), css: ['/themes/gramlot-base/theme.css', ...collectionCss()], js: [{url: '/single_aux.js', group: null}]});
         const response = await fetch(app.url + '/single_aux.js');
         assert.equal(response.status, 200);
         assert.ok(response.headers.get('content-type').startsWith('text/javascript'));
@@ -329,7 +331,7 @@ test('/themes/* is served by a plain GramlotServer too, under the prefix; the pa
             assert.equal((await fetch(app.url + path)).status, 404, path);
         }
         const opened = await (await fetch(app.url + '/app/')).text();
-        assert.deepEqual(bootstrap(opened).argument.resources.css, ['/app/themes/gramlot-base/theme.css']);
+        assert.deepEqual(bootstrap(opened).argument.resources.css, ['/app/themes/gramlot-base/theme.css', ...collectionCss('/app')]);
     } finally { await app.close(); }
 });
 
