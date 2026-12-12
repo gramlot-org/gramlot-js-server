@@ -5,8 +5,28 @@ name: tests
 # (npm create @gramlot).
 
 # Full suite only on request: run by hand or from Publish release with full_tests.
+# The ref inputs override the source of one dependency each: a branch, a tag or a commit.
+# An empty input keeps GRAMLOT_SOURCE_REF for gramlot and gramlot-examples, and the
+# registry version for genro-bag-js. genro-bag is fetched and logged only.
 on:
   workflow_dispatch:
+    inputs:
+      gramlot_ref:
+        description: gramlot-org/gramlot ref
+        type: string
+        default: ''
+      gramlot_examples_ref:
+        description: gramlot-org/gramlot-examples ref
+        type: string
+        default: ''
+      genro_bag_ref:
+        description: genro-org/genro-bag ref
+        type: string
+        default: ''
+      genro_bag_js_ref:
+        description: genro-org/genro-bag-js ref
+        type: string
+        default: ''
   workflow_call:
 
 env:
@@ -31,6 +51,11 @@ jobs:
         with:
           bun-version: latest
       - name: Prepare public source dependencies
+        env:
+          GRAMLOT_REF: ${{ inputs.gramlot_ref }}
+          GRAMLOT_EXAMPLES_REF: ${{ inputs.gramlot_examples_ref }}
+          GENRO_BAG_REF: ${{ inputs.genro_bag_ref }}
+          GENRO_BAG_JS_REF: ${{ inputs.genro_bag_js_ref }}
         run: python scripts/prepare_source_dependencies.py
       - name: Show the core version
         run: node -p "require('./node_modules/@gramlot/gramlot/package.json').version"
@@ -105,6 +130,11 @@ jobs:
         with:
           bun-version: latest
       - name: Prepare public source dependencies
+        env:
+          GRAMLOT_REF: ${{ inputs.gramlot_ref }}
+          GRAMLOT_EXAMPLES_REF: ${{ inputs.gramlot_examples_ref }}
+          GENRO_BAG_REF: ${{ inputs.genro_bag_ref }}
+          GENRO_BAG_JS_REF: ${{ inputs.genro_bag_js_ref }}
         run: python scripts/prepare_source_dependencies.py
       - name: Server, Node contract tests
         run: npm test -w server
