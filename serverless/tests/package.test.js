@@ -24,7 +24,11 @@ test('buildPackage writes the Source of main and the resources of the exported f
     await writeFile(page, `import {Page as BasePage} from '@gramlot/gramlot/page';
 export class Page extends BasePage {
     static css = ['/extra.css'];
-    main(root) { root.h1('Packaged'); }
+    main(root) {
+        this.addIcon('logo', 'logo.svg');
+        this.addMetaformat('yesno', 'Yes;No');
+        root.h1('Packaged');
+    }
 }`);
     await writeFile(join(path, 'page_aux.js'), 'export class Logic { greet() { return 1; } }\n');
     await writeFile(join(path, 'extra.css'), 'h1 { color: red; }\n');
@@ -34,9 +38,11 @@ export class Page extends BasePage {
     const text = await readFile(output, 'utf8');
     assert.equal(info.bytes, Buffer.byteLength(text));
     assert.equal(info.sha256, createHash('sha256').update(text).digest('hex'));
-    const {source, data, resources} = readGrmltx(text);
+    const {source, data, resources, icons, metaformats} = readGrmltx(text);
     assert.equal(source.getNodes()[0].value, 'Packaged');
     assert.equal(data, null);
+    assert.equal(Object.keys(icons).join(), 'logo');
+    assert.deepEqual(metaformats, {yesno: 'Yes;No'});
     const byPath = new Map(resources.map(resource => [resource.path, resource]));
     assert.equal(resources[0].path, WORKER_PATH);
     assert.deepEqual(resources.filter(({realm}) => realm === 'worker').map(({path}) => path), [WORKER_PATH]);
@@ -76,16 +82,24 @@ test('buildReader writes the offline reader: the file input, the runtime and its
 });
 
 test('WorkerTransport answers the first main call with the packaged blocks, without the Worker', async () => {
+    const plain = new WorkerTransport({postMessage() {}, addEventListener() {}, removeEventListener() {}, terminate() {}},
+        {main: {source: new Bag(), data: null, icons: null, metaformats: null}});
+    const [plainAnswer, plainBlocks] = readAnswer(await plain.call(JSON.stringify({id: 'main', pageId: 'p',
+        contentType: 'source', name: 'main', params: {}}), undefined, 'source'));
+    assert.deepEqual(plainAnswer, {id: 'main', contentType: 'source'});
+    assert.equal(plainBlocks.length, 1);
     const sent = [];
     const worker = {postMessage: message => sent.push(message), addEventListener() {}, removeEventListener() {}, terminate() {}};
     const source = new Bag();
     source.setItem('h1_0', 'Packaged');
     const data = new Bag();
     data.setItem('name', 'marge');
-    const transport = new WorkerTransport(worker, {main: {source, data}});
+    const icons = {logo: 'logo.svg'};
+    const metaformats = {yesno: 'Yes;No'};
+    const transport = new WorkerTransport(worker, {main: {source, data, icons, metaformats}});
     const envelope = name => JSON.stringify({id: name, pageId: 'p', contentType: 'source', name, params: {}});
     const [answer, blocks] = readAnswer(await transport.call(envelope('main'), undefined, 'source'));
-    assert.deepEqual(answer, {id: 'main', contentType: 'source'});
+    assert.deepEqual(answer, {id: 'main', contentType: 'source', icons, metaformats});
     assert.equal(blocks.length, 2);
     assert.equal(blocks[1].getItem('name'), 'marge');
     assert.deepEqual(sent, []);

@@ -193,14 +193,15 @@ Block ID: **GS-130-045**.
 `build PAGE.js -o OUTPUT.grmltx` → one `.grmltx` file (core GC-230 §020); `reader -o READER.html` → the
 offline reader (runtime + file input; choose a `.grmltx` file). `buildPackage({page, output})`
 (`/package`, `.js` page): `main` runs in Node through `GramlotFileServer`; its answer blocks are the Source
-and the optional Data; a failed `main` or icons/metaformats in its answer raise. Resources = those of the
+and the optional Data; a failed `main` raises; icons/metaformats of its envelope go in the header. Resources = those of the
 single file: Worker script (`worker`, `assets/workers/index.js`), logic, collections, libraries (`window`),
 the CSS the Worker names (`asset`); path = Worker URL without the first `/`. `buildReader({output})`: policy
 of the single file + `blob:` in `style-src` and `font-src`. `mountPackage(text, options)` (`/standalone`):
 Blob URL per path; Worker from the worker resource; `mount` with the other resources as `modules` at
 `/<path>`; packaged Data installed, then packaged Source mounted; `WorkerTransport` (`main` option of
-`mount`) answers the first `main` call, the Worker never runs `main`; remote Source and endpoints go to the
-Worker. Limits: packaged resolvers have no page secret (the Worker refuses `resolver`); icons/metaformats of
-`main` cannot be packaged. Checks: `tests/package.test.js`; `verify_package_browser.mjs READER PACKAGE
+`mount`) answers the first `main` call, with the packaged icons/metaformats in its envelope (received as
+from any `source` answer), the Worker never runs `main`; remote Source and endpoints go to the
+Worker. Limits: packaged resolvers have no page secret (the Worker refuses `resolver`). Checks: `tests/package.test.js`; `verify_package_browser.mjs READER PACKAGE
 PLAYWRIGHT EXECUTABLE TEXT [METHOD] [ENGINE]`; `verify_package_gallery_browser.mjs PLAYWRIGHT [EXECUTABLE]
-[ENGINE]` (two gallery pages vs the Node server).
+[ENGINE]` (two gallery pages vs the Node server); `verify_package_icons_browser.mjs READER PACKAGE PLAYWRIGHT
+EXECUTABLE [ENGINE]` (`examples/package-icons`: packaged icon and metaformat).

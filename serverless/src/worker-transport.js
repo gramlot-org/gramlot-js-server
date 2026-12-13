@@ -2,8 +2,8 @@ import {fromTytx} from '@gramlot/gramlot';
 import {writeAnswer} from '@gramlot/gramlot/documents';
 
 /** Dedicated Worker transport (GC-230 Part C). Owns the Worker and its outstanding requests. `main` is null,
- * or the blocks `{source, data}` of a `.grmltx` package: the first `main` call answers them, and the Worker
- * does not run main (GC-230 §020). */
+ * or `{source, data, icons, metaformats}` of a `.grmltx` package: the first `main` call answers them, and the
+ * Worker does not run main (GC-230 §020). */
 export class WorkerTransport {
     constructor(worker, {main = null} = {}) {
         this.worker = worker;
@@ -27,15 +27,19 @@ export class WorkerTransport {
     open(signal) { return this.request({open: true}, signal); }
     /** Send the request envelope text; resolves with the JSONL answer text, as HttpTransport. The Worker
      * has one channel: contentType, the third argument of RpcTransport.call, does not change it. The first
-     * `main` call of a package answers the packaged Source and Data, without the Worker. */
+     * `main` call of a package answers the packaged Source and Data, without the Worker. Its envelope carries
+     * the packaged icons and metaformats, so the page receives them as from any `source` answer. */
     call(text, signal, contentType) {
         // A disposed transport or an aborted call rejects in request, as any other call.
         if (this.main !== null && contentType === 'source' && !this.closed && !signal?.aborted) {
             const request = fromTytx(text);
             if (request.name === 'main') {
-                const {source, data} = this.main;
+                const {source, data, icons, metaformats} = this.main;
                 this.main = null;
-                return Promise.resolve(writeAnswer({id: request.id, contentType}, data === null ? [source] : [source, data]));
+                const envelope = {id: request.id, contentType};
+                if (icons !== null) envelope.icons = icons;
+                if (metaformats !== null) envelope.metaformats = metaformats;
+                return Promise.resolve(writeAnswer(envelope, data === null ? [source] : [source, data]));
             }
         }
         return this.request({text}, signal);

@@ -89,8 +89,10 @@ jobs:
         run: |
           mkdir -p build
           node src/cli.js build examples/source-live/page.js -o build/source-live.grmltx
+          node src/cli.js build examples/package-icons/page.js -o build/package-icons.grmltx
           node src/cli.js reader -o build/reader.html
           node scripts/verify_package_browser.mjs build/reader.html build/source-live.grmltx ../node_modules/playwright/index.mjs - 'Hello Worker' details
+          node scripts/verify_package_icons_browser.mjs build/reader.html build/package-icons.grmltx ../node_modules/playwright/index.mjs -
           node scripts/verify_package_gallery_browser.mjs ../node_modules/playwright/index.mjs
       - name: Server, checks in Chromium on Node and Bun (mount prefix, page logic, CSP)
         working-directory: server

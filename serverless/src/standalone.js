@@ -46,7 +46,7 @@ class WorkerBootstrap extends PageBootstrap {
 /** Start one JS Page in a dedicated bundled Worker through PageBootstrap.
  * modules maps each JS resource URL returned by the Worker to the URL the window
  * imports; logic modules never pass through the Worker. A CSS URL that modules maps is
- * replaced in the same way. main is null, or the packaged blocks {source, data} of a
+ * replaced in the same way. main is null, or {source, data, icons, metaformats} of a
  * .grmltx file: the page mounts them, and the Worker does not run main (WorkerTransport). */
 export async function mount({workerUrl, modules = {}, element = null, rootId = 'gramlot-root',
                              document = globalThis.document, signal, assetRoot = null, nonce = null, main = null} = {}) {
@@ -123,16 +123,17 @@ function decodeBase64(text) {
  * 2. The window resources are the modules of mount, by the URL `/<path>`: the page logic, the collections and
  *    the libraries load as for an exported file. A CSS URL `/<path>` takes the Blob URL of the asset.
  * 3. The Worker starts with the one worker resource.
- * 4. The page installs the packaged Data, then mounts the packaged Source; the Worker does not run main.
+ * 4. The page installs the packaged Data, then mounts the packaged Source; the Worker does not run main. The
+ *    page receives the packaged icons and metaformats as from the envelope of a `source` answer.
  * 5. Remote Source and endpoints go to the Worker.
  * The Blob URLs stay for the life of the page: a library loads on first use. */
 export async function mountPackage(text, options = {}) {
-    const {source, data, resources} = readGrmltx(text);
+    const {source, data, resources, icons, metaformats} = readGrmltx(text);
     const workers = resources.filter(({realm}) => realm === 'worker');
     if (workers.length !== 1) throw new TypeError('A .grmltx package needs exactly one worker resource');
     const urls = new Map(resources.map(({path, encoding, content}) => [path, URL.createObjectURL(new Blob(
         [encoding === 'base64' ? decodeBase64(content) : content], {type: mediaType(path)}))]));
     const modules = Object.fromEntries(resources.filter(({realm}) => realm !== 'worker')
         .map(({path}) => [`/${path}`, urls.get(path)]));
-    return mount({...options, workerUrl: urls.get(workers[0].path), modules, main: {source, data}});
+    return mount({...options, workerUrl: urls.get(workers[0].path), modules, main: {source, data, icons, metaformats}});
 }

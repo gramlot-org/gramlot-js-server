@@ -249,8 +249,8 @@ opens the reader from disk and chooses a `.grmltx` file; the reader starts the p
   (`@gramlot/gramlot-serverless/package`). The page file must be `.js`. The export runs
   `main` in Node through the core `GramlotFileServer` on the folder of the page. The
   Source block, and the Data block when present, are the blocks of its answer. A failed
-  `main` raises. A `main` answer with icons or metaformats raises, because the file has
-  no place for them.
+  `main` raises. The icons and metaformats of its answer envelope go in the header of
+  the file.
 - The resources are those of the single file of `build`. The Worker script has the
   realm `worker` and the path `assets/workers/index.js`. The page logic, the collections
   and the libraries have the realm `window`. The CSS that the Worker names has the realm
@@ -263,15 +263,18 @@ opens the reader from disk and chooses a `.grmltx` file; the reader starts the p
   Worker with the worker resource and calls `mount` with the other resources as
   `modules`, by the URL `/<path>`. The page installs the packaged Data, then mounts the
   packaged Source. The Worker does not run `main`: `WorkerTransport` answers the first
-  `main` call with the packaged blocks (`main` option of `mount`). Remote Source and
-  endpoints go to the Worker.
+  `main` call with the packaged blocks (`main` option of `mount`). The envelope of that
+  answer carries the packaged icons and metaformats, so the page receives them as from
+  any `source` answer. Remote Source and endpoints go to the Worker.
 - Limits: resolvers in the packaged Source are signed with no page secret, so the
-  Worker refuses their `resolver` requests. A page whose `main` answer has icons or
-  metaformats cannot be packaged.
+  Worker refuses their `resolver` requests.
 
 Checks: `serverless/tests/package.test.js`;
 `serverless/scripts/verify_package_browser.mjs READER PACKAGE PLAYWRIGHT EXECUTABLE TEXT
 [METHOD] [ENGINE]` (a package from disk in a new browser context, the packaged Source,
 no `main` call to the Worker, a remote Source); `verify_package_gallery_browser.mjs
 PLAYWRIGHT [EXECUTABLE] [ENGINE]` (two gallery pages: the same text as on the Node
-server at the start, and after a remote Source and an endpoint).
+server at the start, and after a remote Source and an endpoint);
+`verify_package_icons_browser.mjs READER PACKAGE PLAYWRIGHT EXECUTABLE [ENGINE]` (the
+package of `examples/package-icons`: the packaged icon on a button, the packaged
+metaformat on a boolean).

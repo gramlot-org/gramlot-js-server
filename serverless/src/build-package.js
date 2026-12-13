@@ -40,9 +40,9 @@ async function writeArtifact(destination, text) {
     return {output: destination, bytes: Buffer.byteLength(text), sha256: sha256(text).digest('hex')};
 }
 
-/** The blocks {source, data} that main of the page answers. The page runs in Node through GramlotFileServer
- * on the folder of the page, as a hosted page. A failed main, or a main answer with icons or metaformats,
- * raises: the .grmltx file has no place for them. */
+/** The blocks {source, data} that main of the page answers, with the icons and metaformats of its envelope or
+ * null. The page runs in Node through GramlotFileServer on the folder of the page, as a hosted page. A failed
+ * main raises. */
 async function mainBlocks(input) {
     const server = new GramlotFileServer(dirname(input));
     const {pageId} = await server.registerPage(`/${basename(input, '.js')}`);
@@ -50,11 +50,8 @@ async function mainBlocks(input) {
         const text = await server.call(toTytx({id: 'main', pageId, contentType: 'source', name: 'main', params: {}}));
         const [envelope, blocks] = readAnswer(text);
         if (envelope.error) throw new Error(`main of ${input} failed: ${envelope.error.message}`);
-        if (envelope.icons || envelope.metaformats) {
-            throw new Error(`A .grmltx package has no place for the icons and metaformats of main: ${input}`);
-        }
         const [source, data = null] = blocks;
-        return {source, data};
+        return {source, data, icons: envelope.icons ?? null, metaformats: envelope.metaformats ?? null};
     } finally {
         server.closePage(pageId);
     }
@@ -94,8 +91,8 @@ export async function buildPackage({page, output}) {
     for (const {url, file} of await stylesheetFiles(input, module.Page)) {
         resources.push({path: resourcePath(url), realm: 'asset', encoding: 'text', content: await readFile(file, 'utf8')});
     }
-    const {source, data} = await mainBlocks(input);
-    return writeArtifact(destination, writeGrmltx(source, data, resources));
+    const {source, data, icons, metaformats} = await mainBlocks(input);
+    return writeArtifact(destination, writeGrmltx(source, data, resources, {icons, metaformats}));
 }
 
 /** Profile of the reader, the profile of build.js: the runtime script is allowed by the hash of its final bytes;
