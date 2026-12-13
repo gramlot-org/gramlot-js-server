@@ -24,8 +24,9 @@ Block ID: **GN-005-005**.
 The owner approved JavaScript authoring for this local PoC on 2026-09-16 and
 selected native node:http. Node creates a fresh HtmlBuilder and SourceBag for
 each page request. Its fluent grammar declares the UI, Data seeds, formula and
-Source action. Bag.toTytx serializes the Source; browser GramlotBuilder.loadSource
-reconstructs it and Application mounts the ordinary Gramlot runtime.
+Source action. The answer of main is a JSONL document (application/jsonl): the
+envelope line, then the Source as one .tytxl block. The browser reads the block with
+readAnswer, and Application mounts the ordinary Gramlot runtime.
 
 The host owns the HTML shell, HTTP routing, manifest-based asset serving and
 bootstrap/disposal. Application code has no DOM construction, listeners, input
