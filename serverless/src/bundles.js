@@ -116,12 +116,19 @@ export function pageStyleUrls(PageClass) {
  * the CSS of the collections from their prepared artifacts, any other URL of Page.css from the folder of the
  * page; then foo.css. A repeated file stays once, in its last position. */
 export async function inlineStylesheets(page, PageClass) {
+    const files = (await stylesheetFiles(page, PageClass)).map(({file}) => file);
+    return files.filter((file, index) => files.lastIndexOf(file) === index);
+}
+
+/** The CSS of one page as [{url, file}], in load order: each URL of pageStyleUrls with its file, as
+ * inlineStylesheets reads them, then foo.css with the URL /foo.css. */
+export async function stylesheetFiles(page, PageClass) {
     const folder = await realpath(dirname(page));
     const collections = new Map(collectionStylesheets(PageClass).map(({url, file}) => [url, file]));
     const files = [];
     for (const url of pageStyleUrls(PageClass)) {
         if (collections.has(url)) {
-            files.push(collections.get(url));
+            files.push({url, file: collections.get(url)});
             continue;
         }
         if (/^[a-z][a-z0-9+.-]*:/i.test(url) || url.startsWith('//')) {
@@ -139,11 +146,11 @@ export async function inlineStylesheets(page, PageClass) {
                 throw new TypeError(`Page.css ${url} is not a file in the folder of the page: ${folder}`);
             }
         }
-        files.push(file);
+        files.push({url, file});
     }
     const own = await pageStylesheet(page);
-    if (own) files.push(own);
-    return files.filter((file, index) => files.lastIndexOf(file) === index);
+    if (own) files.push({url: `/${basename(own)}`, file: own});
+    return files;
 }
 
 /** The Worker script: GramlotWorkerServer and the Page. The logic module runs in the window. */
