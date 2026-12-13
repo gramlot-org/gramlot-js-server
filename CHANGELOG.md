@@ -45,7 +45,10 @@ are described in `.github/release-notes/`.
 ### Changed
 
 - The peer dependency of `@gramlot/gramlot-js-server` and
-  `@gramlot/gramlot-serverless` on `@gramlot/gramlot` is `*`.
+  `@gramlot/gramlot-serverless` on `@gramlot/gramlot` is `^0.6.0`.
+- The Node.js and Bun adapter does not serve the WebSocket page channel
+  `/gramlot/store` yet. Pages send all RPC calls over HTTP. The WebSocket
+  channel on Node.js and Bun is planned for 0.6.1 (#45).
 - `npm create @gramlot` writes `*` for `@gramlot/gramlot`,
   `@gramlot/gramlot-js-server` and `@gramlot/gramlot-serverless` in the
   `package.json` of a new project. The templates put `Logic` in `index_aux.js`
