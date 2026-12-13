@@ -63,8 +63,9 @@ const notModified = (request, {etag, modified}) => {
  * browser is its own owner through the cookie gramlot_owner, which a page response sets (Path of the mount
  * prefix, HttpOnly, SameSite=Lax, a session cookie) and the browser sends back. POST of rpcUrl passes the
  * body through server.decodeBody and the request envelope to server.call with the owner, and answers 200
- * with the response envelope; POST of closeUrl passes the body to server.close. Both answer 400 on
- * InvalidRequest, take application/json only (415) and set no size limit.
+ * with the JSONL answer, application/jsonl and X-TYTX-Transport: jsonl (GC-230 §020); POST of closeUrl
+ * passes the body to server.close. Both answer 400 on InvalidRequest, take application/json only (415) and
+ * set no size limit.
  */
 export async function createDispatch({pages, server = null, ownerForRequest = null,
                                             mountPath = '', contentSecurityPolicy = null, assets = {}, ...options} = {}) {
@@ -194,7 +195,9 @@ export async function createDispatch({pages, server = null, ownerForRequest = nu
                     return reply('Expected application/json', 415);
                 }
                 const text = server.decodeBody(await request.arrayBuffer());
-                if (path === server.rpcUrl) return reply(await server.call(text, {owner}), 200, 'application/json');
+                if (path === server.rpcUrl) {
+                    return reply(await server.call(text, {owner}), 200, 'application/jsonl', {'X-TYTX-Transport': 'jsonl'});
+                }
                 server.close(text, {owner});
                 return reply(JSON.stringify({ok: true}), 200, 'application/json');
             }

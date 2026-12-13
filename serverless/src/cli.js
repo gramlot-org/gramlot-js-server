@@ -3,10 +3,12 @@ import {stat} from 'node:fs/promises';
 import {parseArgs} from 'node:util';
 import {build} from './build.js';
 import {buildDirectory, folderPages} from './build-directory.js';
-import {resolve} from 'node:path';
+import {extname, resolve} from 'node:path';
 
 const usage = `Usage:
   gramlot-serverless build PAGE.js -o OUTPUT.html    one page to one HTML file
+  gramlot-serverless build PAGE.js -o OUTPUT.grmltx  one page to one .grmltx package
+  gramlot-serverless reader -o READER.html           the offline reader of .grmltx packages
   gramlot-serverless build FOLDER -o OUTPUT          a folder of pages to a static directory
   gramlot-serverless gallery OUTPUT [--catalog CATALOG.json PAGES]...
                                                      the gallery of @gramlot/gramlot-examples`;
@@ -32,6 +34,11 @@ try {
     }});
     if (values.help) {
         console.log(usage);
+    } else if (positionals[0] === 'reader') {
+        if (pairs.length || positionals.length !== 1 || !values.output) throw new Error(usage);
+        const {buildReader} = await import('./build-package.js');
+        const result = await buildReader({output: values.output});
+        console.log(`Built ${result.output}: ${result.bytes} bytes, sha256 ${result.sha256}`);
     } else if (positionals[0] === 'gallery') {
         if (positionals.length !== 2 || values.output) throw new Error(usage);
         const {buildStaticGallery} = await import('./gallery.js');
@@ -44,6 +51,10 @@ try {
         if ((await stat(input)).isDirectory()) {
             const result = await buildDirectory({...await folderPages(input), output: values.output});
             console.log(`Built ${result.output}: ${result.routes.length} pages (${result.routes.join(', ')})`);
+        } else if (extname(values.output) === '.grmltx') {
+            const {buildPackage} = await import('./build-package.js');
+            const result = await buildPackage({page: input, output: values.output});
+            console.log(`Built ${result.output}: ${result.bytes} bytes, sha256 ${result.sha256}`);
         } else {
             const result = await build({page: input, output: values.output});
             console.log(`Built ${result.output}: ${result.bytes} bytes, sha256 ${result.sha256}`);

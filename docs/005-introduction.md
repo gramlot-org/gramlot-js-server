@@ -69,15 +69,16 @@ Block ID: **GN-105-010**.
 4. **Main.** The runtime posts the request envelope
    `{id, pageId, contentType: 'source', name: 'main', params: {}}` to `/gramlot/rpc`.
    The adapter passes it to `GramlotServer.call`, which creates the Page instance,
-   runs `main(root)` and answers with the response envelope `{id, contentType, value}`:
-   `value` is the Source as TYTX JSON.
+   runs `main(root)` and answers with one JSONL document
+   ([answer](https://gramlot.readthedocs.io/en/latest/docs/public/101-server-protocol.html#gc-101-020)): line 1 is the envelope `{"__envelope": {id, contentType, __blocks}}`,
+   then the Source as one Bag block. The adapter sends it as `application/jsonl`.
 5. **Source to browser.** The runtime renders the DOM from the Source, installs the
    Data declarations and starts the bindings. Typing in a bound field writes the
    Data; formulas and controllers react; the DOM follows.
 6. **Other calls.** Every other call is an envelope on the same `/gramlot/rpc`:
    `contentType: 'source'` builds a Source branch, `contentType: 'data'` runs an
    endpoint (`Page.registerEndpoint`, called by `dataRpc`). A failure is an outcome
-   inside the response envelope (`page_expired`, `not_found`, `not_authenticated`,
+   inside the answer envelope (`page_expired`, `not_found`, `not_authenticated`,
    `not_authorized`, `application_error`), always with status 200. Declare Source
    fragments with `Page.registerSource` and mount them with `remote`; `dataRemote`
    loads endpoint values on demand. See

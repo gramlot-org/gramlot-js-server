@@ -1,4 +1,5 @@
 import {PageBootstrap} from '@gramlot/gramlot';
+import {readGrmltx} from '@gramlot/gramlot/documents';
 import {WorkerServerAdapter} from './worker-server-adapter.js';
 import {WorkerTransport} from './worker-transport.js';
 
@@ -44,12 +45,14 @@ class WorkerBootstrap extends PageBootstrap {
 
 /** Start one JS Page in a dedicated bundled Worker through PageBootstrap.
  * modules maps each JS resource URL returned by the Worker to the URL the window
- * imports; logic modules never pass through the Worker. */
+ * imports; logic modules never pass through the Worker. A CSS URL that modules maps is
+ * replaced in the same way. main is null, or {source, data, icons, metaformats} of a
+ * .grmltx file: the page mounts them, and the Worker does not run main (WorkerTransport). */
 export async function mount({workerUrl, modules = {}, element = null, rootId = 'gramlot-root',
-                             document = globalThis.document, signal, assetRoot = null, nonce = null} = {}) {
+                             document = globalThis.document, signal, assetRoot = null, nonce = null, main = null} = {}) {
     if (!workerUrl) throw new TypeError('Standalone mount requires a Worker URL');
     const root = exportRoot(assetRoot);
-    const transport = new WorkerTransport(new Worker(workerUrl));
+    const transport = new WorkerTransport(new Worker(workerUrl), {main});
     const window = document.defaultView;
     const previous = window.gramlot;
     const abort = () => transport.dispose(signal.reason);
@@ -77,7 +80,7 @@ export async function mount({workerUrl, modules = {}, element = null, rootId = '
             document.head.append(map);
         }
         const bootstrap = new WorkerBootstrap({document, transport, config: {pageId, element, rootId, capabilities, nameSyntax, locale, timeZone}, resources: {
-            css: resources.css.map(href => styleUrl(href, root)),
+            css: resources.css.map(href => Object.hasOwn(modules, href) ? modules[href] : styleUrl(href, root)),
             collections: (resources.collections ?? []).map(record => {
                 const {url} = record;
                 if (!Object.hasOwn(modules, url)) throw new TypeError(`Standalone collection not provided: ${url}`);
@@ -99,4 +102,38 @@ export async function mount({workerUrl, modules = {}, element = null, rootId = '
     } finally {
         signal?.removeEventListener('abort', abort);
     }
+}
+
+/** The media type of a resource Blob, from the extension of its path. */
+function mediaType(path) {
+    const extension = path.slice(path.lastIndexOf('.') + 1).toLowerCase();
+    return {js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', json: 'application/json',
+        svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif',
+        webp: 'image/webp', woff: 'font/woff', woff2: 'font/woff2', ttf: 'font/ttf', otf: 'font/otf',
+        wasm: 'application/wasm'}[extension] ?? 'application/octet-stream';
+}
+
+/** The bytes of a base64 text. */
+function decodeBase64(text) {
+    return Uint8Array.from(atob(text), character => character.charCodeAt(0));
+}
+
+/** Start the page of the `.grmltx` text (GC-230 §020): the startup of the serverless package.
+ * 1. Every resource gets a Blob URL, under its path.
+ * 2. The window resources are the modules of mount, by the URL `/<path>`: the page logic, the collections and
+ *    the libraries load as for an exported file. A CSS URL `/<path>` takes the Blob URL of the asset.
+ * 3. The Worker starts with the one worker resource.
+ * 4. The page installs the packaged Data, then mounts the packaged Source; the Worker does not run main. The
+ *    page receives the packaged icons and metaformats as from the envelope of a `source` answer.
+ * 5. Remote Source and endpoints go to the Worker.
+ * The Blob URLs stay for the life of the page: a library loads on first use. */
+export async function mountPackage(text, options = {}) {
+    const {source, data, resources, icons, metaformats} = readGrmltx(text);
+    const workers = resources.filter(({realm}) => realm === 'worker');
+    if (workers.length !== 1) throw new TypeError('A .grmltx package needs exactly one worker resource');
+    const urls = new Map(resources.map(({path, encoding, content}) => [path, URL.createObjectURL(new Blob(
+        [encoding === 'base64' ? decodeBase64(content) : content], {type: mediaType(path)}))]));
+    const modules = Object.fromEntries(resources.filter(({realm}) => realm !== 'worker')
+        .map(({path}) => [`/${path}`, urls.get(path)]));
+    return mount({...options, workerUrl: urls.get(workers[0].path), modules, main: {source, data, icons, metaformats}});
 }

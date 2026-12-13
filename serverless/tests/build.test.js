@@ -7,6 +7,7 @@ import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {build} from '../src/build.js';
+import {collectionStylesheets} from '../src/bundles.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 async function fixture(t) {
@@ -41,9 +42,9 @@ export class Page extends BasePage {
     assert.match(scriptSrc, /'nonce-[a-f0-9-]+' 'unsafe-eval' blob:$/);
     assert.doesNotMatch(html, /<script[^>]+src=/);
     assert.doesNotMatch(html, /\(0,eval\)/);
-    // The base theme of the page is inlined; nothing is linked, so no file is missing beside the HTML.
+    // The base theme and the CSS of the collections are inlined; nothing is linked, so no file is missing beside the HTML.
     assert.doesNotMatch(html.split('</head>')[0], /<link/);
-    assert.equal(html.split('</head>')[0].match(/<style>/g).length, 1);
+    assert.equal(html.split('</head>')[0].match(/<style>/g).length, 1 + collectionStylesheets(class {}).length);
     assert.match(html, /Gramlot Base: application UI theme/);
 });
 
@@ -73,7 +74,9 @@ test('the logic module and the stylesheets enter the file; the Worker returns no
     assert.match(html, /"inlineCss": true/);
     const styles = [...html.split('</head>')[0].matchAll(/<style>([\s\S]*?)<\/style>/g)].map(match => match[1]);
     const theme = await readFile(createRequire(import.meta.url).resolve('@gramlot/gramlot/themes/gramlot-base/theme.css'), 'utf8');
-    assert.deepEqual(styles, [theme, '#pronto { color: rgb(0, 0, 128); }\n', '#pronto { font-weight: 700; }\n']);
+    const collections = await Promise.all(collectionStylesheets(class {}).map(({file}) => readFile(file, 'utf8')));
+    // Page.css lists the base theme, so it stays once, in its last position, after the CSS of the collections.
+    assert.deepEqual(styles, [...collections, theme, '#pronto { color: rgb(0, 0, 128); }\n', '#pronto { font-weight: 700; }\n']);
     assert.doesNotMatch(html.split('</head>')[0], /<link/);
 });
 

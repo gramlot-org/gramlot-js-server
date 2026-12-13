@@ -18,7 +18,7 @@
     "node": ">=22"
   },
   "peerDependencies": {
-    "@gramlot/gramlot": "*",
+    "@gramlot/gramlot": "^0.6.0",
     "@gramlot/gramlot-examples": "*"
   },
   "peerDependenciesMeta": {
@@ -27,6 +27,7 @@
     }
   },
   "devDependencies": {
+    "@genrojs/bag": "*",
     "@genrojs/tytx": "*",
     "@gramlot/gramlot-examples": "*"
   },

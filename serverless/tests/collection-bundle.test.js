@@ -89,16 +89,16 @@ async function runtimeFixture(t, source, assets = []) {
     const root = await realpath(await mkdtemp(join(tmpdir(), 'gramlot-runtime-exports-')));
     t.after(() => rm(root, {recursive:true, force:true}));
     const files = new Map([
-        ...assets, ['grammar.json', Buffer.from('{}')], ['commands.json', Buffer.from('{}')],
+        ...assets, ['grammar.jsonl', Buffer.from('{}\n')], ['commands.json', Buffer.from('{}')],
         ['assets/index.js', Buffer.from('')], ['assets/collection.js', Buffer.from(source + '\nexport default {};')],
     ]);
-    const metadata = {name:'probe', grammar:'grammar.json', commands:'commands.json',
+    const metadata = {name:'probe', grammar:'grammar.jsonl', commands:'commands.json',
         module:'assets/index.js', css:[], dependencies:[], files:[...files.keys()]};
     const buildId = await core.collectionBuildId(metadata, files);
     files.set('assets/index.js', Buffer.from(`export {default} from "./collection.js";\nexport * from "./collection.js";\nexport const buildId = "${buildId}";\n`));
     await mkdir(join(root, 'assets'));
     for (const [name, bytes] of files) await writeFile(join(root, name), bytes);
-    return collectionBundle({name:'probe', grammar:{}, module:'/probe/assets/index.js',
+    return collectionBundle({name:'probe', grammar:{abstracts:{},elements:{}}, module:'/probe/assets/index.js',
         buildId, css:[], dependencies:[]}, join(root, 'assets/index.js'));
 }
 

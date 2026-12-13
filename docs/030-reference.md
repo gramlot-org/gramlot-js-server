@@ -67,7 +67,7 @@ Paths are shown with the default `GramlotServer` options and without mount prefi
 | `GET`, `HEAD` | `/themes/<path>`, a file of the core themes | — | 200, media type of the extension |
 | `GET`, `HEAD` | a key of `assets` | — | 200, the `type` of the entry |
 | `GET`, `HEAD` | `*.css`, `*.js` below the pages folder | — | 200 `text/css` or `text/javascript` |
-| `POST` | `/gramlot/rpc` | the request envelope `{id, pageId, contentType, name, params}` as TYTX JSON, `application/json` | 200 `application/json`, the response envelope of `GramlotServer.call`: `{id, contentType, value}` or `{id, contentType, error: {code, name, message}}` |
+| `POST` | `/gramlot/rpc` | the request envelope `{id, pageId, contentType, name, params}` as TYTX JSON, `application/json` | 200 `application/jsonl` with `X-TYTX-Transport: jsonl`, the JSONL [answer](https://gramlot.readthedocs.io/en/latest/docs/public/101-server-protocol.html#gc-101-020) of `GramlotServer.call`: line 1 `{"__envelope": {id, contentType, value?, error?, __blocks}}`, then `__blocks` Bag blocks |
 | `POST` | `/gramlot/close` | `{"pageId"}` | 200 `{"ok": true}`, always |
 | `GET` | any page path (`/`, `/orders`, `/orders/index.html`) | — | 200 `text/html`, the bootstrap document; `Content-Security-Policy` when configured; `Set-Cookie: gramlot_owner=…` |
 

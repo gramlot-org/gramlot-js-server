@@ -46,7 +46,7 @@ In order, each path under `mountPath`:
 | `GET`/`HEAD` | `/themes/<path>` of the core | — | 200, type by extension |
 | `GET`/`HEAD` | key of `assets` | — | 200, its `type` |
 | `GET`/`HEAD` | `*.css`, `*.js` below pages | — | 200 file |
-| `POST` | `/gramlot/rpc` | envelope `{id, pageId, contentType, name, params}`, TYTX JSON | 200 `{id, contentType, value}` or `{id, contentType, error: {code, name, message}}` |
+| `POST` | `/gramlot/rpc` | envelope `{id, pageId, contentType, name, params}`, TYTX JSON | 200 `application/jsonl`, `X-TYTX-Transport: jsonl`: JSONL [answer](https://gramlot.readthedocs.io/en/latest/docs/public/101-server-protocol.html#gc-101-020), line 1 `{"__envelope": {id, contentType, value?, error?, __blocks}}`, then `__blocks` Bag blocks |
 | `POST` | `/gramlot/close` | `{pageId}` | 200 `{"ok":true}` |
 | `GET` | page path, `<path>/index.html` | — | 200 HTML bootstrap, CSP header when configured, `Set-Cookie: gramlot_owner` |
 

@@ -10,19 +10,21 @@ Document ID: **GS-130**.
 
 Block ID: **GS-130-005**.
 
-`@gramlot/gramlot-serverless` (`serverless/package.json`) declares four entries, Node 22
+`@gramlot/gramlot-serverless` (`serverless/package.json`) declares five entries, Node 22
 or later:
 
 | Import | Export | Where it runs |
 | --- | --- | --- |
 | `@gramlot/gramlot-serverless` | `build({page, output})` | Node, at build time |
 | `@gramlot/gramlot-serverless/directory` | `buildDirectory({pages, output, assets})`, `folderPages(folder)` | Node, at build time |
-| `@gramlot/gramlot-serverless/standalone` | `mount(options)` | Browser window |
+| `@gramlot/gramlot-serverless/package` | `buildPackage({page, output})`, `buildReader({output})` | Node, at build time |
+| `@gramlot/gramlot-serverless/standalone` | `mount(options)`, `mountPackage(text, options)` | Browser window |
 | `@gramlot/gramlot-serverless/gramlot-worker-server` | `GramlotWorkerServer` | Web Worker |
 
 Command `gramlot-serverless` (`bin` of the package; from the checkout,
-`node serverless/src/cli.js`): `build PAGE.js -o OUTPUT.html`, `build FOLDER -o
-OUTPUT`, `gallery OUTPUT [--catalog CATALOG.json PAGES]...`
+`node serverless/src/cli.js`): `build PAGE.js -o OUTPUT.html`, `build PAGE.js -o
+OUTPUT.grmltx`, `build FOLDER -o OUTPUT`, `reader -o READER.html`, `gallery OUTPUT
+[--catalog CATALOG.json PAGES]...`
 ([GS-120-005](120-configuration.md)). Dependencies: `@genrojs/builders`,
 `esbuild`. Peer dependencies: `@gramlot/gramlot`; `@gramlot/gramlot-examples` is optional, needed by `gallery` only.
 
@@ -64,9 +66,11 @@ Block ID: **GS-130-015**.
   `data`, `src.remoteSource(node, method, params)`, `dispose()`. In the export,
   `rpc.transport` is the `WorkerTransport` and `dispose()` terminates the Worker.
 - `WorkerTransport` (`serverless/src/worker-transport.js`): `open(signal)` resolves
-  with `{pageId, title, resources, capabilities, nameSyntax}`; `call(text, signal)` sends a
-  request envelope (TYTX text) and resolves with the response envelope text, as the
-  core `HttpTransport`; `close(pageId)` sends the close message; `dispose(error)`;
+  with `{pageId, title, resources, capabilities, nameSyntax}`; `call(text, signal, contentType)`
+  sends a request envelope (TYTX text) and resolves with the JSONL answer text, as the
+  core `HttpTransport`; it ignores `contentType`, because the Worker has one channel. With the `main`
+  option `{source, data}` of a `.grmltx` package, the first `main` call answers those blocks and does not
+  reach the Worker ([GS-130-045](130-reference.md)). `close(pageId)` sends the close message; `dispose(error)`;
   `pending` (outstanding requests), `closed`. A Worker `error` or `messageerror`
   event disposes it and rejects every pending request. It declares no
   `supportsCallSync`: `gramlot.rpc.callSync` throws and a `dataRemote` with `sync`
@@ -83,11 +87,11 @@ Block ID: **GS-130-015**.
   | Window sends | Worker answers |
   | --- | --- |
   | `{id, open: true}` | `{id, open: {pageId, title, resources, capabilities: [], nameSyntax}}` |
-  | `{id, text}`, `text` the request envelope | `{id, text}`, `text` the response envelope of `call` |
+  | `{id, text}`, `text` the request envelope | `{id, text}`, `text` the JSONL [answer](https://gramlot.readthedocs.io/en/latest/docs/public/101-server-protocol.html#gc-101-020) of `call` |
   | `{pageId}`, no `id` | nothing; the page is closed |
 
   Outcomes (`page_expired`, `not_found`, `not_authenticated`, `not_authorized`,
-  `application_error`) travel inside the response envelope. A failed open, an
+  `application_error`) travel inside the answer envelope. A failed open, an
   envelope that `call` refuses (`InvalidRequest`) and an unknown message
   (`Unknown Worker message`) answer `{id, error: {name, message}}`. The owner is
   null; `auth` rules answer `not_authenticated`.
@@ -229,3 +233,48 @@ exports. Run from the repository root after building the core collections:
 
 `PLAYWRIGHT` is the absolute path to Playwright's module. These checks do not
 claim WebKit file-origin upload support or enable a public HTTP upload endpoint.
+
+<a id="gs-130-045"></a>
+
+## 045 · The .grmltx package
+
+Block ID: **GS-130-045**.
+
+`gramlot-serverless build PAGE.js -o OUTPUT.grmltx` writes one page as one `.grmltx`
+file (GC-230 §020 of the core). `gramlot-serverless reader -o READER.html` writes the
+offline reader: one HTML file with the serverless runtime and a file input. The user
+opens the reader from disk and chooses a `.grmltx` file; the reader starts the page.
+
+- `buildPackage({page, output}) → Promise<{output, bytes, sha256}>`
+  (`@gramlot/gramlot-serverless/package`). The page file must be `.js`. The export runs
+  `main` in Node through the core `GramlotFileServer` on the folder of the page. The
+  Source block, and the Data block when present, are the blocks of its answer. A failed
+  `main` raises. The icons and metaformats of its answer envelope go in the header of
+  the file.
+- The resources are those of the single file of `build`. The Worker script has the
+  realm `worker` and the path `assets/workers/index.js`. The page logic, the collections
+  and the libraries have the realm `window`. The CSS that the Worker names has the realm
+  `asset`. The path of a resource is the URL that the Worker returns, without its first
+  `/`.
+- `buildReader({output}) → Promise<{output, bytes, sha256}>` writes the reader. Its
+  policy is the policy of the single file, with `blob:` in `style-src` and `font-src`.
+- `mountPackage(text, options) → Promise<Gramlot>` (`/standalone`) starts the page of a
+  `.grmltx` text. It gives each resource a Blob URL under its path. It starts the
+  Worker with the worker resource and calls `mount` with the other resources as
+  `modules`, by the URL `/<path>`. The page installs the packaged Data, then mounts the
+  packaged Source. The Worker does not run `main`: `WorkerTransport` answers the first
+  `main` call with the packaged blocks (`main` option of `mount`). The envelope of that
+  answer carries the packaged icons and metaformats, so the page receives them as from
+  any `source` answer. Remote Source and endpoints go to the Worker.
+- Limits: resolvers in the packaged Source are signed with no page secret, so the
+  Worker refuses their `resolver` requests.
+
+Checks: `serverless/tests/package.test.js`;
+`serverless/scripts/verify_package_browser.mjs READER PACKAGE PLAYWRIGHT EXECUTABLE TEXT
+[METHOD] [ENGINE]` (a package from disk in a new browser context, the packaged Source,
+no `main` call to the Worker, a remote Source); `verify_package_gallery_browser.mjs
+PLAYWRIGHT [EXECUTABLE] [ENGINE]` (two gallery pages: the same text as on the Node
+server at the start, and after a remote Source and an endpoint);
+`verify_package_icons_browser.mjs READER PACKAGE PLAYWRIGHT EXECUTABLE [ENGINE]` (the
+package of `examples/package-icons`: the packaged icon on a button, the packaged
+metaformat on a boolean).

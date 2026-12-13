@@ -6,7 +6,7 @@ import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {build as bundle} from 'esbuild';
 import {absentPackagePlugin, libraryPlugin} from '@gramlot/gramlot/build-plugins';
-import {inlineStylesheets, loadPage, logicBundle, logicModule, pageNames, workerBundle} from '../src/bundles.js';
+import {collectionStylesheets, inlineStylesheets, loadPage, logicBundle, logicModule, pageNames, workerBundle} from '../src/bundles.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const page = join(root, 'tests/fixtures/companion/page.js');
@@ -112,7 +112,9 @@ export class Logic {}`);
 test('one file inlines /themes/ from the core package, other URLs from the page folder, then foo.css', async t => {
     const files = await inlineStylesheets(pageModule, (await loadPage(pageModule)).Page);
     const theme = createRequire(import.meta.url).resolve('@gramlot/gramlot/themes/gramlot-base/theme.css');
-    assert.deepEqual(files, [theme, join(root, 'tests/fixtures/page-module/local.css'),
+    const collections = collectionStylesheets(class {}).map(({file}) => file);
+    // Page.css lists the base theme, so it stays once, in its last position, after the CSS of the collections.
+    assert.deepEqual(files, [...collections, theme, join(root, 'tests/fixtures/page-module/local.css'),
         join(root, 'tests/fixtures/page-module/page.css')]);
     const path = await folder(t);
     const styled = css => class { static css = css; };
@@ -121,7 +123,7 @@ test('one file inlines /themes/ from the core package, other URLs from the page 
         await assert.rejects(inlineStylesheets(join(path, 'page.js'), styled(css)), message);
     }
     await writeFile(join(path, 'a.css'), 'a');
-    assert.deepEqual(await inlineStylesheets(join(path, 'page.js'), styled(['/a.css', 'a.css'])), [theme, join(path, 'a.css')]);
+    assert.deepEqual(await inlineStylesheets(join(path, 'page.js'), styled(['/a.css', 'a.css'])), [theme, ...collections, join(path, 'a.css')]);
 });
 
 test('the theme of the page comes first: the base theme, css_theme, none, and the base theme listed in Page.css once', async t => {
@@ -131,13 +133,14 @@ test('the theme of the page comes first: the base theme, css_theme, none, and th
     await writeFile(join(path, 'a.css'), 'a');
     const file = join(path, 'page.js');
     const themed = (css, css_theme) => class { static css = css; static css_theme = css_theme; };
-    assert.deepEqual(await inlineStylesheets(file, themed(['/a.css'])), [theme('gramlot-base'), join(path, 'a.css')]);
-    assert.deepEqual(await inlineStylesheets(file, themed(['/a.css'], 'gramlot-compact')), [theme('gramlot-compact'), join(path, 'a.css')]);
-    assert.deepEqual(await inlineStylesheets(file, themed(['/a.css'], false)), [join(path, 'a.css')]);
+    const collections = collectionStylesheets(class {}).map(({file}) => file);
+    assert.deepEqual(await inlineStylesheets(file, themed(['/a.css'])), [theme('gramlot-base'), ...collections, join(path, 'a.css')]);
+    assert.deepEqual(await inlineStylesheets(file, themed(['/a.css'], 'gramlot-compact')), [theme('gramlot-compact'), ...collections, join(path, 'a.css')]);
+    assert.deepEqual(await inlineStylesheets(file, themed(['/a.css'], false)), [...collections, join(path, 'a.css')]);
     assert.deepEqual(await inlineStylesheets(file, themed(['/themes/gramlot-base/theme.css', '/a.css'])),
-        [theme('gramlot-base'), join(path, 'a.css')]);
+        [...collections, theme('gramlot-base'), join(path, 'a.css')]);
     assert.deepEqual(await inlineStylesheets(file, themed(['/a.css', '/themes/gramlot-base/theme.css'])),
-        [join(path, 'a.css'), theme('gramlot-base')]);
+        [...collections, join(path, 'a.css'), theme('gramlot-base')]);
     await assert.rejects(inlineStylesheets(file, themed([], '../x')), {name: 'InvalidResourceName'});
 });
 

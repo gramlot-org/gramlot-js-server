@@ -16,12 +16,14 @@
   "exports": {
     ".": "./src/build.js",
     "./directory": "./src/build-directory.js",
+    "./package": "./src/build-package.js",
     "./standalone": "./src/standalone.js",
     "./gramlot-worker-server": "./src/gramlot-worker-server.js"
   },
   "files": [
     "src/build.js",
     "src/build-directory.js",
+    "src/build-package.js",
     "src/bundles.js",
     "src/cli.js",
     "src/gallery.js",
@@ -50,7 +52,7 @@
     "mime-types": "^3.0.2"
   },
   "peerDependencies": {
-    "@gramlot/gramlot": "*",
+    "@gramlot/gramlot": "^0.6.0",
     "@gramlot/gramlot-examples": "*"
   },
   "peerDependenciesMeta": {

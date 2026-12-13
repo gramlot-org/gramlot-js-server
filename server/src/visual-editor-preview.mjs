@@ -12,8 +12,8 @@ try {
         throw new TypeError('The saved module must export a Gramlot Page class');
     }
     const server = new GramlotServer();
-    const builder = new module.Page.sourceBuilder('editor_document_preview');
-    server.loadCollections(builder, server.pageCollections(module.Page));
+    const Builder = server.preparedBuilder(module.Page.sourceBuilder, server.pageCollections(module.Page));
+    const builder = new Builder('editor_document_preview');
     await new module.Page().main(builder.root.div({node_label:'pageRoot', datapath:dataRoot}));
     writeFileSync(3, builder.toTytx());
 } catch (error) {

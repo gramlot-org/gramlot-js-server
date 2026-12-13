@@ -15,14 +15,18 @@ application state in the browser. [The Gramlot family](https://gramlot.readthedo
 explains the core concepts (Page, Source, Data, logic, server) and lists the repositories.
 
 `@gramlot/gramlot-serverless` takes JavaScript Gramlot pages and produces something
-that opens without a server. One command, `gramlot-serverless build`, does both:
+that opens without a server. One command, `gramlot-serverless build`, writes three forms:
 
 - **one HTML file** from one page (`build page.js -o page.html`): the page, its
   stylesheets, the Gramlot runtime and a Web Worker in a single file, under the
   Content Security Policy of the file;
 - **one static directory** from a folder of pages (`build pages -o dist`): one
   folder per page, one shared runtime, the stylesheets and the other files of the
-  folder, opened from `index.html`.
+  folder, opened from `index.html`;
+- **one `.grmltx` package** from one page (`build page.js -o page.grmltx`): the
+  Source and Data of the page and its resources in one JSONL file, opened offline in
+  the reader that `gramlot-serverless reader` writes
+  ([GS-130-045](130-reference.md)).
 
 `gramlot-serverless gallery <folder>` writes the gallery of
 `@gramlot/gramlot-examples` the same way. `npm create @gramlot page|site` writes a
@@ -61,7 +65,8 @@ browser:
    asynchronously. Over HTTP it reads synchronously.
 4. The start sends the request envelope of `main` to the Worker, the same envelope a
    server receives on `/gramlot/rpc`. The Worker passes it to `GramlotServer.call`,
-   which runs `Page.main` and answers with the response envelope holding the Source.
+   which runs `Page.main` and answers with the JSONL answer: the envelope line, then the
+   Source as one Bag block.
    The window renders the DOM and binds the Data.
 5. Every other call is an envelope as well: `contentType: 'source'` builds a Source
    branch, `contentType: 'data'` runs an endpoint (`Page.registerEndpoint`), by

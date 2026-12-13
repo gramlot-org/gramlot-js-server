@@ -18,6 +18,14 @@ export class GramlotWorkerServer extends GramlotServer {
         this.scope.addEventListener('message', event => this.dispatch(event.data));
     }
 
+    /** The page registration of the core; with inlineCss its resources carry no CSS URL, because the
+     * document already holds every stylesheet: the theme, the CSS of the collections and Page.css. */
+    async registerPage(path, options) {
+        const registered = await super.registerPage(path, options);
+        if (this.inlineCss) registered.resources.css = [];
+        return registered;
+    }
+
     /** The CSS URL of the theme of the page: none with inlineCss, where the document already holds it. */
     themeCss(PageClass) {
         return this.inlineCss ? [] : super.themeCss(PageClass);
@@ -39,9 +47,9 @@ export class GramlotWorkerServer extends GramlotServer {
     }
 
     /** The Worker realisation of GC-230 (Part C): {id, open: true} answers {id, open} with the
-     * bootstrap data, {id, text} (a request envelope) answers {id, text} with the response
-     * envelope, {pageId} without id closes the page. Failures of the open and InvalidRequest
-     * answer {id, error}; every other failure of a call is an outcome inside the envelope. */
+     * bootstrap data, {id, text} (a request envelope) answers {id, text} with the JSONL answer
+     * (GC-230 §020), {pageId} without id closes the page. Failures of the open and InvalidRequest
+     * answer {id, error}; every other failure of a call is an outcome inside the answer envelope. */
     async dispatch(message) {
         const {id} = message;
         if (id === undefined) {

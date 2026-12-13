@@ -25,7 +25,7 @@ try {
  await page.waitForFunction(async pageId => (await (await fetch('/gramlot/rpc', {
   method:'POST',headers:{'content-type':'application/json'},
   body:JSON.stringify({id:'check',pageId,contentType:'source',name:'main',params:{}})
- })).json()).error?.code==='page_expired', await page.evaluate(()=>window.gramlot.pageId));
+ })).json()).__envelope.error?.code==='page_expired', await page.evaluate(()=>window.gramlot.pageId));
  await page.goto(url);await page.waitForFunction(()=>window.gramlot?.state==='started');
  const pageId=await page.evaluate(()=>window.gramlot.pageId);
  const cookie=(await page.context().cookies()).map(({name,value})=>`${name}=${value}`).join('; ');
@@ -36,7 +36,8 @@ try {
    method:'POST',headers:{'content-type':'application/json',cookie},
    body:JSON.stringify({id:'check',pageId,contentType:'source',name:'main',params:{}})
   });
-  if((await response.json()).error?.code==='page_expired'){closed=true;break;}
+  // An error answer is one envelope line (GC-230 §020).
+  if((await response.json()).__envelope.error?.code==='page_expired'){closed=true;break;}
   await new Promise(resolve=>setTimeout(resolve,50));
  }
  assert.equal(closed,true,'pagehide beacon closes the server page');
