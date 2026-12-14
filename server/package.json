@@ -11,8 +11,8 @@
   "homepage": "https://gramlot-js-server.readthedocs.io/",
   "type": "module",
   "scripts": {
-    "test": "node --test test/server.test.mjs test/quickstart.test.mjs test/gallery.test.mjs test/collection-resources.test.mjs test/visual-editor.test.mjs test/storage.test.mjs test/site.test.mjs test/asqueel.test.mjs",
-    "test:coverage": "mkdir -p coverage && node --test --experimental-test-coverage --test-coverage-include='src/**' --test-reporter=lcov --test-reporter-destination=coverage/lcov.info --test-reporter=spec --test-reporter-destination=stdout test/server.test.mjs test/quickstart.test.mjs test/gallery.test.mjs test/collection-resources.test.mjs test/visual-editor.test.mjs test/storage.test.mjs test/site.test.mjs test/asqueel.test.mjs"
+    "test": "node --test test/server.test.mjs test/quickstart.test.mjs test/gallery.test.mjs test/collection-resources.test.mjs test/visual-editor.test.mjs test/storage.test.mjs test/site.test.mjs test/asqueel.test.mjs test/store-channel.test.mjs",
+    "test:coverage": "mkdir -p coverage && node --test --experimental-test-coverage --test-coverage-include='src/**' --test-reporter=lcov --test-reporter-destination=coverage/lcov.info --test-reporter=spec --test-reporter-destination=stdout test/server.test.mjs test/quickstart.test.mjs test/gallery.test.mjs test/collection-resources.test.mjs test/visual-editor.test.mjs test/storage.test.mjs test/site.test.mjs test/asqueel.test.mjs test/store-channel.test.mjs"
   },
   "engines": {
     "node": ">=22"
@@ -53,6 +53,7 @@
     "gallery"
   ],
   "dependencies": {
-    "esbuild": "0.28.2"
+    "esbuild": "0.28.2",
+    "ws": "^8.23.2"
   }
 }

@@ -81,8 +81,18 @@ Paths are shown with the default `GramlotServer` options and without mount prefi
 | `GET`, `HEAD` | a key of `assets` | — | 200, the `type` of the entry |
 | `GET`, `HEAD` | `*.css`, `*.js` below the pages folder | — | 200 `text/css` or `text/javascript` |
 | `POST` | `/gramlot/rpc` | the request envelope `{id, pageId, contentType, name, params}` as TYTX JSON, `application/json` | 200 `application/jsonl` with `X-TYTX-Transport: jsonl`, the JSONL [answer](https://gramlot.readthedocs.io/en/latest/docs/public/101-server-protocol.html#gc-101-020) of `GramlotServer.call`: line 1 `{"__envelope": {id, contentType, value?, error?, __blocks}}`, then `__blocks` Bag blocks |
+| `GET` with WebSocket upgrade | `/gramlot/store?pageId=…` | Same origin and page owner | 101 for an authorized page, 403 on failed authorization |
 | `POST` | `/gramlot/close` | `{"pageId"}` | 200 `{"ok": true}`, always |
 | `GET` | any page path (`/`, `/orders`, `/orders/index.html`) | — | 200 `text/html`, the bootstrap document; `Content-Security-Policy` when configured; `Set-Cookie: gramlot_owner=…` |
+
+`startServer` and `startSite` advertise `websocketUrl` under the application mount.
+Node uses `ws` and Bun uses its native WebSocket server. A standalone `fetch` handler
+does not handle upgrades. The browser keeps Source calls on HTTP. A page and its
+attached children share a socket for data RPC, publications and binder updates.
+Each JSONL answer carries the destination `pageId` in its first line and retains
+the original Bag blocks. Cancel discards the reply to a pending call. An endpoint
+already running may still complete. Disconnect closes attached pages unless the
+server advertises `pageStoreReconnect`, in which case they can reconnect until expiry.
 
 Page and RPC responses carry `Cache-Control: no-store`. The runtime carries
 `X-Content-Type-Options: nosniff`. The runtime, the Markdown runtime, the inspector and the theme

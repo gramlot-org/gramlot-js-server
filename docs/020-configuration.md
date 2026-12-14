@@ -129,6 +129,11 @@ returns the owner, any value compared with `===`. The adapter then sets no cooki
 application that serves several users derives the owner from its own session cookie or
 header.
 
+The WebSocket upgrade uses the same owner lookup. The browser must send an
+`Origin` matching the request origin and the page's cookie or application credentials.
+Every child attached to the channel must have the same owner. A proxy must preserve
+the public origin and forward WebSocket upgrades for the mounted `/gramlot/store` route.
+
 <a id="gn-120-025"></a>
 
 ## 025 · Limits

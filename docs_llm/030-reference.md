@@ -52,8 +52,18 @@ In order, each path under `mountPath`:
 | `GET`/`HEAD` | key of `assets` | — | 200, its `type` |
 | `GET`/`HEAD` | `*.css`, `*.js` below pages | — | 200 file |
 | `POST` | `/gramlot/rpc` | envelope `{id, pageId, contentType, name, params}`, TYTX JSON | 200 `application/jsonl`, `X-TYTX-Transport: jsonl`: JSONL [answer](https://gramlot.readthedocs.io/en/latest/docs/public/101-server-protocol.html#gc-101-020), line 1 `{"__envelope": {id, contentType, value?, error?, __blocks}}`, then `__blocks` Bag blocks |
+| `GET` with WebSocket upgrade | `/gramlot/store?pageId=…` | Same origin and page owner | 101 for an authorized page, 403 on failed authorization |
 | `POST` | `/gramlot/close` | `{pageId}` | 200 `{"ok":true}` |
 | `GET` | page path, `<path>/index.html` | — | 200 HTML bootstrap, CSP header when configured, `Set-Cookie: gramlot_owner` |
+
+`startServer` and `startSite` advertise `websocketUrl` under the application mount.
+Node uses `ws` and Bun uses its native WebSocket server. A standalone `fetch` handler
+does not handle upgrades. The browser keeps Source calls on HTTP. A page and its
+attached children share a socket for data RPC, publications and binder updates.
+Each JSONL answer carries the destination `pageId` in its first line and retains
+the original Bag blocks. Cancel discards the reply to a pending call. An endpoint
+already running may still complete. Disconnect closes attached pages unless the
+server advertises `pageStoreReconnect`, in which case they can reconnect until expiry.
 
 Page/RPC and ordinary assets use `Cache-Control: no-store`; runtime adds `X-Content-Type-Options: nosniff`. Runtime, Markdown runtime, inspector and theme files use `no-cache` with a strong `ETag` (SHA-256 of the content; runtimes at startup, theme files once per path, mtime and size) and `Last-Modified`; a matching `If-None-Match`, or without it an `If-Modified-Since` not older than the file, answers 304 with no body. Verified collection files use fingerprinted URLs and `public, max-age=31536000, immutable`, serving the bytes verified at startup.
 A page response sets the cookie `gramlot_owner`. Every 405 has `Allow`: `GET, HEAD` runtime, themes,
