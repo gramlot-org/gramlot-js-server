@@ -53,7 +53,7 @@ theme of the page before them: the base theme `gramlot-base`, which every page h
 without a line in `static css`.
 
 ```js
-static css = ['/themes/gramlot-compact/theme.css', '/site.css', 'print.css', 'https://cdn.example/font.css'];
+static css = ['/themes/gramlot-base/theme.css', '/site.css', 'print.css', 'https://cdn.example/font.css'];
 ```
 
 - A root-relative URL (`/site.css`) receives the mount prefix once. The adapter

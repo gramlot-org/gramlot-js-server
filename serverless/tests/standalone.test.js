@@ -308,14 +308,14 @@ test('explicit assetRoot resolves declared root CSS inside a local export direct
 
 test('the Worker returns the theme, Page.css, then the same-name stylesheet, and no CSS with inlineCss', async () => {
     class Styled extends Hello { static css = ['/theme.css']; }
-    class Compact extends Styled { static css_theme = 'gramlot-compact'; }
+    class Mimi extends Styled { static css_theme = 'mimi'; }
     class Bare extends Styled { static css_theme = false; }
     class Listed extends Hello { static css = [BASE_THEME, '/theme.css']; }
     const linked = channel(Styled, {stylesheet: '/assets/styles/index.css', logic: '/index.js'});
     assert.deepEqual((await linked.transport.open()).resources,
         {css: [BASE_THEME, ...collectionCss, '/theme.css', '/assets/styles/index.css'], js: [{url: '/index.js', group: null}], collections: records, libraries});
     linked.transport.dispose();
-    for (const [PageClass, css] of [[Compact, ['/themes/gramlot-compact/theme.css', ...collectionCss, '/theme.css']],
+    for (const [PageClass, css] of [[Mimi, ['/themes/mimi/theme.css', ...collectionCss, '/theme.css']],
         [Bare, [...collectionCss, '/theme.css']], [Listed, [...collectionCss, BASE_THEME, '/theme.css']]]) {
         const themed = channel(PageClass);
         assert.deepEqual((await themed.transport.open()).resources.css, css, PageClass.name);
@@ -324,7 +324,7 @@ test('the Worker returns the theme, Page.css, then the same-name stylesheet, and
     const base = channel(Styled, {cssTheme: false});
     assert.deepEqual((await base.transport.open()).resources.css, [...collectionCss, '/theme.css']);
     base.transport.dispose();
-    for (const PageClass of [Styled, Compact, Listed]) {
+    for (const PageClass of [Styled, Mimi, Listed]) {
         const inline = channel(PageClass, {stylesheet: '/assets/styles/index.css', inlineCss: true});
         assert.deepEqual((await inline.transport.open()).resources, {css: [], js: [], collections: records, libraries}, PageClass.name);
         inline.transport.dispose();
