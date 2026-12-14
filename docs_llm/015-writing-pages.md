@@ -30,7 +30,7 @@ cached: a change needs a restart.
 
 Block ID: **GN-115-010**.
 
-`static css = ['/themes/gramlot-compact/theme.css', '/site.css', 'print.css', 'https://…']`:
+`static css = ['/themes/gramlot-base/theme.css', '/site.css', 'print.css', 'https://…']`:
 root-relative gets the mount prefix once and is served when below the pages
 folder or in `assets`; `/themes/…` comes from the installed core when it has the
 file; relative

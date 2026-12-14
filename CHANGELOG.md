@@ -8,8 +8,15 @@ are described in `.github/release-notes/`.
 
 ## [Unreleased]
 
+## [0.6.0] — 2026-12-13
+
 ### Breaking changes
 
+- The packages require `@gramlot/gramlot` `^0.6.0`. Install the 0.6 core
+  together with these packages.
+- The Node.js and Bun adapter answers `POST /gramlot/rpc` with the JSON Lines
+  answer of the core (`application/jsonl`): one envelope line, then the
+  `.tytxl` Bag blocks. A client reads it with the core `readAnswer`.
 - The logic of a JavaScript page is the `Logic` export of its automatic
   JavaScript file. `Page.js_auto_requires` names the file. The default is
   `foo_aux.js` beside the page file `foo.js`. A `Logic` export of `foo.js` is not
@@ -28,6 +35,10 @@ are described in `.github/release-notes/`.
 
 ### Added
 
+- `gramlot-serverless build PAGE.js -o OUTPUT.grmltx` exports one page to a
+  `.grmltx` package. `gramlot-serverless reader -o READER.html` writes the
+  offline reader of these packages. The export `@gramlot/gramlot-serverless/package`
+  builds a package from code.
 - `@gramlot/gramlot-js-server`: the class `Application`, the server of one pages
   folder. A page reads it as `this.application`. `startServer` takes the option
   `appClass`, a subclass of `Application`, and also returns `application`.
@@ -69,6 +80,9 @@ are described in `.github/release-notes/`.
 
 ### Fixed
 
+- The collection grammar is read from `grammar.jsonl`. The Visual Editor
+  preview uses the prepared builder. The serverless exports include the CSS of
+  the collections, and the directory export writes the hosted icons.
 - `StorageNode` no longer writes outside the folder of its mount through a link
   to a file that does not exist. Two links that name each other give an error.
 - The single-file export allows fonts embedded as `data:` URLs
