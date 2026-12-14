@@ -10,16 +10,23 @@ Block ID: **GN-130-005**.
 
 | Specifier | Export | Runtime |
 | --- | --- | --- |
-| `@gramlot/gramlot-js-server/node` | `startServer(options)` | Node.js 22 or later, `node:http` |
-| `@gramlot/gramlot-js-server/bun` | `startServer(options)` | Bun, `Bun.serve`; throws `The Bun host requires Bun` elsewhere |
+| `@gramlot/gramlot-js-server/node` | `startServer(options)`, `startSite(applications, options)` | Node.js 22 or later, `node:http` |
+| `@gramlot/gramlot-js-server/bun` | `startServer(options)`, `startSite(applications, options)` | Bun, `Bun.serve`; throws `The Bun host requires Bun` elsewhere |
+| `@gramlot/gramlot-js-server/storage` | `Storage`, `StorageNode` | Node.js and Bun |
+| `@gramlot/gramlot-js-server/visual-editor` | `VisualEditorDocuments` | Node.js and Bun |
+
+The two host modules also export `Application`, `Site`, `createApplication`,
+`createSite` and `siteApplications` (section 035).
 
 `@gramlot/gramlot` is a peer dependency: the application and the adapter
 resolve the same copy of the core, or `instanceof Page` fails
 ([Troubleshooting](040-troubleshooting.md)). The Page base class,
 `GramlotServer` and `GramlotFileServer` are the core's: `@gramlot/gramlot/page` and
-`@gramlot/gramlot/server`. The package installs the command `gramlot`
-(section 025); `@gramlot/gramlot-examples` 0.3.4 or later is an optional peer
-dependency, needed by `gramlot … gallery` only.
+`@gramlot/gramlot/server`. The package installs no command.
+`@gramlot/gramlot-examples` is an optional peer dependency.
+Only `startGallery` and `stage` of `src/gallery.mjs` need it; that module is not in the package `exports`.
+`stage(folder, catalogs, prefix)` writes the pages of a gallery into a folder and returns its assets.
+A host that serves several galleries in one application stages each one with its own prefix.
 
 <a id="gn-130-010"></a>
 
@@ -38,6 +45,7 @@ runtime file missing). The result:
 | Property | Type | Meaning |
 | --- | --- | --- |
 | `url` | string | `http://<hostname>:<port>` with the bound port |
+| `application` | `Application` | The application of the pages (section 035) |
 | `gramlotServer` | `GramlotServer` | The `GramlotFileServer` built from `pages`, or the `server` passed in |
 | `server` | `http.Server` or `Bun.Server` | The listening server |
 | `close()` | `async () => void` | Clears the page registry, closes connections, stops the server |
@@ -55,15 +63,16 @@ Paths are shown with the default `GramlotServer` options and without mount prefi
 | --- | --- | --- | --- |
 | `GET`, `HEAD` | `/app.webmanifest` | — | 200 `application/manifest+json` for an installable root page; 404 otherwise |
 | `GET`, `HEAD` | `/assets/gramlot.js` | — | 200 `text/javascript`, the runtime chosen by `runtimeAsset()` of the core (`GRAMLOT_DEV`, [Configuration](020-configuration.md)) |
+| `GET`, `HEAD` | `/assets/gramlot-tools-inspector.js` | — | 200 `text/javascript`, the optional inspector of the core; `gramlot.dev.openInspector` loads it |
 | `GET`, `HEAD` | `/themes/<path>`, a file of the core themes | — | 200, media type of the extension |
 | `GET`, `HEAD` | a key of `assets` | — | 200, the `type` of the entry |
 | `GET`, `HEAD` | `*.css`, `*.js` below the pages folder | — | 200 `text/css` or `text/javascript` |
-| `POST` | `/gramlot/rpc` | the request envelope `{id, pageId, contentType, name, params}` as TYTX JSON, `application/json` | 200 `application/json`, the response envelope of `GramlotServer.call`: `{id, contentType, value}` or `{id, contentType, error: {code, name, message}}` |
+| `POST` | `/gramlot/rpc` | the request envelope `{id, pageId, contentType, name, params}` as TYTX JSON, `application/json` | 200 `application/jsonl` with `X-TYTX-Transport: jsonl`, the JSONL [answer](https://gramlot.readthedocs.io/en/latest/docs/public/101-server-protocol.html#gc-101-020) of `GramlotServer.call`: line 1 `{"__envelope": {id, contentType, value?, error?, __blocks}}`, then `__blocks` Bag blocks |
 | `POST` | `/gramlot/close` | `{"pageId"}` | 200 `{"ok": true}`, always |
 | `GET` | any page path (`/`, `/orders`, `/orders/index.html`) | — | 200 `text/html`, the bootstrap document; `Content-Security-Policy` when configured; `Set-Cookie: gramlot_owner=…` |
 
 Page and RPC responses carry `Cache-Control: no-store`. The runtime carries
-`X-Content-Type-Options: nosniff`. The runtime, the Markdown runtime and the theme
+`X-Content-Type-Options: nosniff`. The runtime, the Markdown runtime, the inspector and the theme
 files carry `Cache-Control: no-cache`, a strong `ETag` (the SHA-256 of the content)
 and `Last-Modified`. A `GET` or `HEAD` of one of them whose `If-None-Match` matches the
 `ETag`, or without `If-None-Match` whose `If-Modified-Since` is not older than the
@@ -115,55 +124,6 @@ Block ID: **GN-130-020**.
 
 <a id="gn-130-025"></a>
 
-## 025 · The command gramlot
-
-Block ID: **GN-130-025**.
-
-The runtime comes first, then the command:
-
-```sh
-gramlot node gallery [--host HOST] [--port PORT] [--mount PATH] [--catalog CATALOG.json PAGES]... [--serverless-download URL]
-gramlot bun gallery  [same options]
-```
-
-`gallery` serves the gallery of `@gramlot/gramlot-examples` on Node.js or Bun:
-the families of the `catalog.json` of the installed examples package and
-the families of each `--catalog`, a pair of an environment `catalog.json` and its
-pages folder (GE-010 of gramlot-examples).
-
-| Option | Default | Effect |
-| --- | --- | --- |
-| `--host` | `127.0.0.1` | Listening address |
-| `--port` | `8080` | Listening port; `0` selects a free one |
-| `--mount` | none | Serves every URL under the prefix: `--mount /js` → `http://127.0.0.1:8080/js/` |
-| `--catalog` | none | Two values, repeatable |
-| `--serverless-download` | none | URL of an offline gallery ZIP that the deployment serves; the gallery shows a footer link to it ([Tutorial](010-tutorial.md), section 040) |
-
-The command prints `Gramlot gallery (node): <URL>` and stops on `SIGINT` or
-`SIGTERM`. Each example opens at the URL of its key (`/js/<key>`). `gramlot bun
-gallery` started from Node runs again with `bun`, and `gramlot node gallery`
-started from Bun runs again with `node`; a missing executable is reported as
-`gramlot: bun is not on PATH`. Without `@gramlot/gramlot-examples` the command
-answers `The gallery needs @gramlot/gramlot-examples: npm install @gramlot/gramlot-examples`.
-
-[gramlot-py-server](https://github.com/gramlot-org/gramlot-py-server) installs a
-Python command with the same name, `gramlot`. Run each one from its own
-installation, so they do not clash: this command through `npx gramlot` or the
-project's `node_modules/.bin`, the Python command inside its virtual environment.
-
-The gallery stages one page module per example in a temporary folder, removed on
-stop: a subclass of the example that adds the gallery frame script, its stylesheet
-and a `<key>_aux.js` that re-exports every name of the example's page module
-(`export *`: `Logic` when the module exports it, no `Logic` when it does not), served
-as JavaScript (GE-010 §025 of gramlot-examples). The test
-`server/test/verify_gallery_browser.mjs` opens every example under `/js` in a real
-browser.
-
-Setup quick starts remain in the server README and tutorials; the gallery does
-not include their sections or routes. Registration form remains an application
-example in the standalone gallery.
-
-
 <a id="gn-130-030"></a>
 
 ## 030 · Root manifest and reusable index
@@ -172,8 +132,7 @@ Block ID: **GN-130-030**.
 
 A root Page with `static installable = true`, `static title` and
 `static appIcon = '/app-icon.png'` advertises `<prefix>/app.webmanifest`.
-Supply that square 512×512 PNG in the existing asset map. The gallery command
-already includes its app icon. GET/HEAD return `application/manifest+json`, without
+Supply that square 512×512 PNG in the existing asset map. GET/HEAD return `application/manifest+json`, without
 a page session or RPC envelope; other verbs return 405. A disabled root answers
 404. Child pages never advertise their own manifest.
 
@@ -187,3 +146,84 @@ navigation, iframe tabs and configurable frame regions. See the
 Install using HTTPS or localhost and keep the Node server running. The gallery
 Settings panel explains browser installation and exposes the native prompt when offered.
 Safari on macOS Sonoma or later uses File → Add to Dock. No offline cache is added.
+
+<a id="gn-130-035"></a>
+
+## 035 · Application, site and storage
+
+Block ID: **GN-130-035**.
+
+An `Application` is the server of one pages folder. `startServer` builds one and
+returns it as `application`. A page reaches it as `this.application`.
+
+```js
+import {Application, startServer} from '@gramlot/gramlot-js-server/node';
+
+class Notes extends Application {
+    constructor(pages, {notes, ...options}) {
+        super(pages, options);
+        this.storage.addMount({name: 'notes', protocol: 'local', base_path: notes});
+    }
+}
+const app = await startServer({pages, appClass: Notes, notes: '/srv/notes'});
+```
+
+| Member | Meaning |
+| --- | --- |
+| `new Application(pages, options)` | `options` are those of [Configuration](020-configuration.md), without `hostname`, `port` and `onError`, and `code` |
+| `code` | The name of the application in its site; `null` for an application with no site |
+| `mountPath` | The mount prefix: `/<segments>`, or `''` at the root |
+| `gramlotServer` | The `GramlotFileServer` of the pages, or the `server` of the options |
+| `storage` | The `Storage` of the application |
+| `initialize()` | Verifies the collections and reads the runtime files; resolves to the application |
+| `fetch(request)` | Answers a `Request` with a `Response` |
+| `shutdown()` | Clears the page registry |
+
+`createApplication(pages, options)` builds an application and awaits `initialize()`.
+A subclass takes its own options in the constructor and passes the others to `super`.
+
+**Storage.** A `Storage` gives names to folders of the local file system.
+`storage.addMount({name, protocol: 'local', base_path})` adds a mount; a mount with
+the same name replaces the old one. Another protocol throws `TypeError`.
+`storage.hasMount(name)` tells if the mount exists. `storage.node('<mount>:<path>')`
+gives the `StorageNode` of a file below the folder of the mount. An unknown mount
+throws `RangeError`. A path outside the folder of the mount throws `TypeError`,
+also through a symbolic link. A `StorageNode` has `path`, `exists()`, `readText()`,
+`readBytes()`, `writeText(text)` and `writeBytes(bytes)`. A page reads its storage
+as `this.storage`:
+
+```js
+note() { return this.storage.node('notes:first.md').readText(); }
+```
+
+**Site.** A site is several applications in one process, each below its mount.
+
+```js
+import {startSite} from '@gramlot/gramlot-js-server/node';
+
+const app = await startSite([
+    {code: 'start', mount: '', pages: startPages},
+    {code: 'gallery', pages: galleryPages},
+    {code: 'tutorial', mount: 'gallery/tutorial', pages: tutorialPages, appClass: Notes, notes},
+], {port: 8080});
+```
+
+A declaration has these keys:
+
+| Key | Meaning |
+| --- | --- |
+| `code` | The name of the application in the site |
+| `pages` | The pages folder |
+| `mount` | The prefix of the URLs of the application; `''` is the site root. Without `mount` the prefix is the `code` |
+| `appClass` | A subclass of `Application`. Without it the application is an `Application` |
+
+Each other key is an option of the application. Two applications with the same
+mount throw `RangeError`. An `appClass` that is not a subclass of `Application`
+throws `TypeError`. A request goes to the application with the longest mount that
+starts its path. A path below no mount answers 404.
+
+`startSite(applications, {hostname, port, onError})` resolves to `site`, `server`,
+`url` and `close()`. `site.applications` are the applications, the longest mount
+first. `site.applicationOf(path)` gives the application of a request path.
+`createSite(applications)` builds the `Site` without a listener; `site.fetch(request)`
+answers a `Request`.

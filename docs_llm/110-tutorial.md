@@ -27,8 +27,8 @@ npm install
 cd serverless
 ```
 
-`serverless/examples/quickstart/`: `page.js` (Page and Logic; `Logic` is optional), `styled.js` (the
-page with a stylesheet), `theme.css`, `export.mjs` (directory export).
+`serverless/examples/quickstart/`: `page.js` (Page), `page_aux.js` (Logic; optional), `styled.js` (the
+page with a stylesheet), `styled_aux.js`, `theme.css`, `export.mjs` (directory export).
 
 <a id="gs-110-010"></a>
 
@@ -51,7 +51,10 @@ export class Page extends BasePage {
         pane.dataSetter({destination_path: '.name', value: 'Ada'});
     }
 }
+```
 
+```javascript
+// page_aux.js
 export class Logic {
     greeting(kwargs) { return `Hello, ${kwargs.name}`; }
 }
@@ -67,7 +70,8 @@ names a `Logic` method; the setter gives `Ada`.
 Block ID: **GS-110-015**.
 
 `func: 'greeting'` → `Logic.greeting`; `main` in the Worker, `Logic` in the window.
-`page_aux.js` exporting `Logic` also admitted; both → error. Inline code runs too
+`Logic` comes from the automatic JavaScript file (`Page.js_auto_requires`, default
+`page_aux.js`); a `Logic` export of `page.js` is ignored. Inline code runs too
 ([Configuration](120-configuration.md)).
 
 <a id="gs-110-020"></a>
@@ -90,8 +94,8 @@ every keystroke. No network request. In a project: `npx gramlot-serverless build
 
 Block ID: **GS-110-025**.
 
-`styled.js`: `export {Logic} from './page.js'` and a `Page` with
-`static css = ['/theme.css']`. One file: `build styled.js -o styled.html` writes
+`styled.js`: a `Page` with `static css = ['/theme.css']`; `styled_aux.js`:
+`export {Logic} from './page_aux.js'`. One file: `build styled.js -o styled.html` writes
 `theme.css` as `<style>`. Directory: `export.mjs` calls
 `buildDirectory({pages: {index: styled.js}, output, assets: [{source: theme.css,
 target: 'theme.css'}]})`:
@@ -117,15 +121,13 @@ Block ID: **GS-110-030**.
 
 
 <a id="gs-110-035"></a>
-## 035 · Device suitability and touch previews
+## 035 · Touch sizing
 
 Block ID: **GS-110-035**.
 
-A Page may declare `static devices = ['desktop', 'tablet', 'phone']`; the empty
-default is unspecified. The Worker bootstrap preserves this metadata as
-`gramlot.devices`. With Base CSS, coarse-pointer devices use touch sizing;
+With Base CSS, coarse-pointer devices use touch sizing;
 `gramlot.dom.setTouchMode('on')` forces touch sizing; use `'off'` for ordinary
 density or `'auto'` to restore automatic detection.
-The exported gallery's Normale/Mobile controls resize the existing iframe and
-retain its Data and drafts. Regenerate an existing export to include updated
+The exported gallery settings offer Touch mode (Automatic, On, Off).
+Regenerate an existing export to include updated
 runtime, theme and gallery assets. The preview does not emulate a real device.

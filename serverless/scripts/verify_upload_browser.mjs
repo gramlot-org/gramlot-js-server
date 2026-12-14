@@ -23,8 +23,12 @@ try {
         const metadata = {name:'sample.bin', size:600000, mediaType:'application/octet-stream', context:{}, fields:{description:'browser'}};
         const {transferId, authorization} = await app.rpc.call('upload', 'prepare', {operation:'receive', metadata});
         const progress = [];
-        const outcome = await app.rpc.transport.upload({pageId:app.pageId, transferId, authorization,
-            file:new File([new Uint8Array(metadata.size)], metadata.name, {type:metadata.mediaType})}, n => progress.push(n));
+        let outcome;
+        for (let offset = 0; offset < metadata.size; offset += 262144) {
+            const block = new Uint8Array(Math.min(262144, metadata.size - offset));
+            outcome = await app.rpc.transport.upload({pageId:app.pageId, transferId, authorization, offset, block});
+            progress.push(outcome.state === 'completed' ? metadata.size : outcome.offset);
+        }
         const status = await app.rpc.call('upload', 'status', {transferId});
         return {outcome, status, progress};
     });

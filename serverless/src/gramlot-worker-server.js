@@ -1,23 +1,29 @@
-import {fromTytx} from '@genrojs/tytx';
 import {GramlotServer, PageNotFound} from '@gramlot/gramlot/gramlot-server';
 
 /** One JS Page served inside a dedicated Worker; execution belongs to GramlotServer.
- * logic is the URL that names the page logic module (the page module foo.js or the
- * companion foo_aux.js), or null. The Worker only returns it: the window maps it to the
+ * logic is the URL that names the page logic module (the automatic JavaScript file of the
+ * page, foo_aux.js for Page), or null. The Worker only returns it: the window maps it to the
  * module and imports it there. stylesheet is the URL of the same-name stylesheet foo.css,
  * or null; with inlineCss the document already holds every stylesheet, the theme included,
  * and no CSS URL is returned. Otherwise the CSS is the theme of the page (themeCss), Page.css
  * and the stylesheet. */
 export class GramlotWorkerServer extends GramlotServer {
-    constructor(PageClass, {logic = null, stylesheet = null, inlineCss = false, initialData = null, ...options} = {}) {
+    constructor(PageClass, {logic = null, stylesheet = null, inlineCss = false, ...options} = {}) {
         super({...options, uploadsEnabled:true});
         this.PageClass = PageClass;
-        this.initialData = initialData;
         this.logic = logic;
         this.stylesheet = stylesheet;
         this.inlineCss = inlineCss;
         this.scope = self;
         this.scope.addEventListener('message', event => this.dispatch(event.data));
+    }
+
+    /** The page registration of the core; with inlineCss its resources carry no CSS URL, because the
+     * document already holds every stylesheet: the theme, the CSS of the collections and Page.css. */
+    async registerPage(path, options) {
+        const registered = await super.registerPage(path, options);
+        if (this.inlineCss) registered.resources.css = [];
+        return registered;
     }
 
     /** The CSS URL of the theme of the page: none with inlineCss, where the document already holds it. */
@@ -34,10 +40,6 @@ export class GramlotWorkerServer extends GramlotServer {
         return this.PageClass;
     }
 
-    async resolveData(path) {
-        return this.initialData === null ? null : fromTytx(this.initialData);
-    }
-
     /** Page.css URLs as written, then the same-name stylesheet and the page logic. */
     async resolveResources(path, PageClass) {
         const css = this.inlineCss ? [] : [...PageClass.css, ...(this.stylesheet === null ? [] : [this.stylesheet])];
@@ -45,9 +47,9 @@ export class GramlotWorkerServer extends GramlotServer {
     }
 
     /** The Worker realisation of GC-230 (Part C): {id, open: true} answers {id, open} with the
-     * bootstrap data, {id, text} (a request envelope) answers {id, text} with the response
-     * envelope, {pageId} without id closes the page. Failures of the open and InvalidRequest
-     * answer {id, error}; every other failure of a call is an outcome inside the envelope. */
+     * bootstrap data, {id, text} (a request envelope) answers {id, text} with the JSONL answer
+     * (GC-230 §020), {pageId} without id closes the page. Failures of the open and InvalidRequest
+     * answer {id, error}; every other failure of a call is an outcome inside the answer envelope. */
     async dispatch(message) {
         const {id} = message;
         if (id === undefined) {
@@ -60,19 +62,12 @@ export class GramlotWorkerServer extends GramlotServer {
                 const registered = await this.registerPage('/');
                 this.scope.postMessage({id, open: {...registered, capabilities: this.capabilities}});
             } else if (message.upload) {
-                const {pageId, transferId, authorization, file} = message.upload;
-                if (!(file instanceof Blob)) throw new TypeError('Upload must contain a File');
+                const {pageId, transferId, authorization, offset, block} = message.upload;
                 const transfer = this.admitUpload({pageId, transferId, authorization});
                 try {
-                    if (file.size !== transfer.size) throw new RangeError('Upload size does not match declaration');
-                    const chunkSize = 256 * 1024;
-                    for (let offset = 0; offset < file.size; offset += chunkSize) {
-                        const bytes = new Uint8Array(await file.slice(offset, offset + chunkSize).arrayBuffer());
-                        await transfer.write(bytes);
-                        this.uploads.touch(transferId, pageId, null);
-                        this.scope.postMessage({id, progress: offset + bytes.byteLength});
-                    }
-                    this.scope.postMessage({id, outcome:await transfer.finish()});
+                    const outcome = await transfer.block(offset, block);
+                    this.uploads.touch(transferId, pageId, null);
+                    this.scope.postMessage({id, outcome});
                 } catch (error) {
                     try { await transfer.abort(); } catch {}
                     throw error;

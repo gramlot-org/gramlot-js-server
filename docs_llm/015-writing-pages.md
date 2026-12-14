@@ -17,10 +17,10 @@ Block ID: **GN-115-005**.
 `shop/orders/orders.js`; the file wins; `/orders/index.html` → `/orders`,
 `/index.html` → `/`. Segments: letters, digits, `_`, `-`; else
 404; a real path leaving the folder: 404. The module exports `Page` extending the
-core's `Page`, and may export `Logic` (a page without named logic needs none); `static title`
+core's `Page`; `Logic` lives in `orders_aux.js` (a page without named logic needs none); `static title`
 defaults to `Gramlot`.
-Beside the page: `orders.css` (stylesheet), `orders_aux.js` (logic module when
-the page module exports no `Logic`),
+Beside the page: `orders.css` (stylesheet), `orders_aux.js` (logic module, the
+automatic JavaScript file, exports `Logic`),
 `orders.md` (README, never served). `_aux` is reserved. Modules are trusted ESM,
 cached: a change needs a restart.
 
@@ -30,7 +30,7 @@ cached: a change needs a restart.
 
 Block ID: **GN-115-010**.
 
-`static css = ['/themes/gramlot-compact/theme.css', '/site.css', 'print.css', 'https://…']`:
+`static css = ['/themes/gramlot-base/theme.css', '/site.css', 'print.css', 'https://…']`:
 root-relative gets the mount prefix once and is served when below the pages
 folder or in `assets`; `/themes/…` comes from the installed core when it has the
 file; relative
@@ -46,9 +46,12 @@ the option `cssTheme` of `startServer` sets the base theme of every page
 
 Block ID: **GN-115-015**.
 
-At most one logic module: `Logic` of `orders.js`, else `orders_aux.js`; both → error;
-neither → no logic methods. Root group: `func: 'add'`. Public, imports resolve in the browser
-(`@gramlot/gramlot/page` via the import map); server-only imports → `orders_aux.js`.
+At most one logic module: the automatic JavaScript file named by `Page.js_auto_requires`
+(default `'{page}_aux'` → `orders_aux.js`; `''` → none). Not a string → `InvalidResourceName`
+`Page.js_auto_requires must be a string`; two names → `Page.js_auto_requires names one file`.
+A `Logic` export of `orders.js` is ignored; no `orders_aux.js` → no logic methods. Root group:
+`func: 'add'`. The logic module is public, imports resolve in the browser (`@gramlot/gramlot/page`
+via the import map); the browser does not import the page module (server-only imports allowed).
 `js_requires`/`css_requires` raise `InvalidResourceName` on `GramlotFileServer`; the resource
 system comes with genro-kajenn (Genro, the successor of GenroPy).
 
@@ -92,11 +95,11 @@ other extensions, escaping symlinks, encoded `..`: 404. Another method on a comp
 
 <a id="gn-115-030"></a>
 
-## 030 · Initial Data companion
+## 030 · Start data of a page
 
 Block ID: **GN-115-030**.
 
-The optional `foo_data.tytx` beside the page supplies a typed initial Data Bag before browser defaults and rendering. No loader declaration is needed in main. Existing dataSetter, default and remote data mechanisms remain available. Invalid files fail loading; missing files leave behavior unchanged. Client edits do not write back to the file. The gallery copies the Data companion beside its staged JavaScript wrapper.
+The server does not load a data file. A file `foo_data.tytx` beside the page has no effect. A page gets its data with its own logic: `default`, `dataSetter`, an endpoint or remote data.
 
 
 <a id="gn-115-035"></a>

@@ -1,3 +1,4 @@
+import {HOSTED_ICON_WEIGHTS} from '@gramlot/gramlot';
 import {collectionAssets} from '@gramlot/gramlot/server';
 import {absentPackagePlugin, libraryPlugin} from '@gramlot/gramlot/build-plugins';
 import {coreAssetPlugin} from './collection-assets.js';
@@ -6,7 +7,7 @@ import {collectionBundle, libraryBundles} from './collection-bundle.js';
 import {build as bundle} from 'esbuild';
 import {runtimeNotices} from './runtime-notices.js';
 import {markdownBundlePlugin} from './markdown-bundle.js';
-import {checkPage, loadPage, logicBundle, logicModule, pageStyleUrls, pageStylesheet, workerBundle} from './bundles.js';
+import {checkPage, collectionStylesheets, loadPage, logicBundle, logicModule, pageStyleUrls, pageStylesheet, workerBundle} from './bundles.js';
 import {HtmlBuilder} from '@genrojs/builders';
 import {copyFile, mkdir, readdir, readFile, realpath, rename, rm, stat, writeFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
@@ -22,6 +23,10 @@ const workerOptions = {
 };
 const routePattern = /^[a-z0-9][a-z0-9_-]*$/;
 const targetPattern = /^[A-Za-z0-9._/-]+$/;
+
+export function checkRoute(route) {
+    if (!route.split('/').every(segment => routePattern.test(segment))) throw new TypeError(`Invalid route identifier: ${route}`);
+}
 
 function checkTarget(target) {
     if (typeof target !== 'string' || !targetPattern.test(target) ||
@@ -45,7 +50,7 @@ function validate({pages, output, assets}) {
         throw new TypeError('pages must include an index route');
     }
     for (const [route, page] of entries) {
-        if (!route.split('/').every(segment => routePattern.test(segment))) throw new TypeError(`Invalid route identifier: ${route}`);
+        checkRoute(route);
         if (typeof page !== 'string' || !isAbsolute(page) || !['.js', '.mjs'].includes(extname(page))) {
             throw new TypeError(`Page for ${route} must be an absolute .js or .mjs file`);
         }
@@ -57,6 +62,7 @@ function validate({pages, output, assets}) {
     if (!Array.isArray(assets)) throw new TypeError('assets must be an array');
     const generated = [
         'index.html', 'app.webmanifest', 'assets/standalone.js', 'assets/runtime-notices.json', 'assets/collections.js',
+        'assets/icon-assets.js',
         ...entries.map(([route]) => `assets/workers/${route}.js`),
         ...entries.filter(([route]) => route !== 'index').map(([route]) => `${route}/index.html`),
     ];
@@ -97,10 +103,27 @@ async function missing(path) {
     }
 }
 
+/** The script assets/icon-assets.js: every hosted icon of the core and its weights as data: URLs, given to
+ * setHostedIconAssets before the page mounts. A page opened from file: cannot use a drawing file under the theme
+ * root as a CSS mask image, because the browser refuses it. */
+async function hostedIconScript() {
+    const folder = dirname(fromBrowser.resolve('@gramlot/gramlot/themes/gramlot-index/phosphor/names.json'));
+    const names = JSON.parse(await readFile(join(folder, 'names.json'), 'utf8'));
+    const assets = {};
+    for (const name of Object.keys(names)) {
+        assets[name] = {};
+        for (const weight of HOSTED_ICON_WEIGHTS) {
+            const file = weight === 'regular' ? join(folder, `${name}.svg`) : join(folder, 'weights', `${name}-${weight}.svg`);
+            assets[name][weight] = 'data:image/svg+xml;base64,' + (await readFile(file)).toString('base64');
+        }
+    }
+    return `GramlotStandalone.setHostedIconAssets(document, ${JSON.stringify(assets)});\n`;
+}
+
 function documentFor(route, PageClass) {
     const relativeRoot = route === 'index' ? './' : '../'.repeat(route.split('/').length);
     const document = new HtmlBuilder();
-    const html = document.root.html({lang: 'en'});
+    const html = document.root.html({lang: 'en', 'data-gramlot-theme-root': relativeRoot + 'themes/'});
     const head = html.head();
     head.meta({charset: 'utf-8'});
     head.meta({name: 'viewport', content: 'width=device-width,initial-scale=1'});
@@ -108,6 +131,7 @@ function documentFor(route, PageClass) {
     const body = html.body();
     body.div({id: 'gramlot-root'});
     body.script(null, {src: `${relativeRoot}assets/standalone.js`});
+    body.script(null, {src: `${relativeRoot}assets/icon-assets.js`});
     body.script(null, {src: `${relativeRoot}assets/collections.js`});
     body.script(null, {src: `${relativeRoot}assets/workers/${route}.js`});
     return '<!doctype html>' + document.render();
@@ -132,7 +156,7 @@ function bootstrapFor(worker, modules, route, collectionUrls, libraryUrls, insta
     GramlotStandalone.mount({workerUrl, modules, assetRoot: new URL(${JSON.stringify(relativeRoot)}, document.baseURI).href})
         .then(app => { globalThis.gramlot = app; })
         .catch(error => { console.error(error); })
-        // A library loads on first use, after the start: its module stays available for the life of the page.
+        // Keep lazy modules and their imports available for the life of the page.
         .finally(() => { for (const url of [workerUrl, ...Object.entries(modules).filter(([key]) => !libraries.includes(key)).map(([, url]) => url)]) URL.revokeObjectURL(url); });
 })();`;
 }
@@ -206,6 +230,10 @@ export async function buildDirectory({pages, output, assets = [], collections = 
         if (!copies.some(asset=>asset.target===target)) copies.push({source:fileURLToPath(file),target});
     }
     for (const [, {module}] of Object.entries(loaded)) {
+        for (const {url, file} of collectionStylesheets(module.Page)) {
+            const target = url.slice(1);
+            if (!copies.some(asset => asset.target === target)) copies.push({source: file, target});
+        }
         for (const url of pageStyleUrls(module.Page)) {
             const target = url.slice(1);
             if (!url.startsWith('/themes/') || copies.some(asset => asset.target === target)) continue;
@@ -231,7 +259,9 @@ export async function buildDirectory({pages, output, assets = [], collections = 
         }
         // Collection code (including optional WASM engines) is shared by every route.
         // A classic script keeps file-origin exports independent of module fetch.
-        const collectionModules = {};
+        // DevHandler imports this tool by name on first use. Share its source across all routes.
+        const inspector = '@gramlot/gramlot/tools/inspector';
+        const collectionModules = {[inspector]: await logicBundle({file:fromBrowser.resolve(inspector)}, workerOptions)};
         for (const collection of declared) {
             const {module}=collection;
             const asset = copies.find(item => '/' + item.target === module);
@@ -241,6 +271,7 @@ export async function buildDirectory({pages, output, assets = [], collections = 
         // The libraries load as blob modules: an export opened from file:// cannot import a module file.
         Object.assign(collectionModules, await libraryBundles(registry, declared,
             new Map(copies.map(({source, target}) => ['/' + target, source]))));
+        await writeFile(join(stage, 'assets/icon-assets.js'), await hostedIconScript());
         await writeFile(join(stage, 'assets/collections.js'),
             `const gramlotCollectionModules = ${JSON.stringify(collectionModules)};\n`);
         for (const [route, page] of entries) {
@@ -256,7 +287,10 @@ export async function buildDirectory({pages, output, assets = [], collections = 
             const PageClass = loaded[route].module.Page;
             const pageCollections = registry.pageCollections(PageClass);
             const collectionUrls = pageCollections.map(item => item.module);
-            const libraryUrls = Object.values(registry.libraryModules(pageCollections));
+            // The inspector imports layout and tree when the user opens it, after bootstrap.
+            const inspectorImports = pageCollections.filter(item => ['layout', 'tree'].includes(item.name));
+            const libraryUrls = [inspector, ...inspectorImports.map(item => item.module),
+                ...Object.values(registry.libraryModules(pageCollections))];
             const installable = route === 'index' && PageClass.installable === true;
             await writeFile(join(stage, 'assets/workers', `${route}.js`),
                 bootstrapFor(worker, modules, route, collectionUrls, libraryUrls, installable));

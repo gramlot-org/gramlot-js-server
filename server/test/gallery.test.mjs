@@ -1,23 +1,22 @@
-/** The gallery of @gramlot/gramlot-examples and the gramlot command, on Node and on Bun. */
+/** The gallery of @gramlot/gramlot-examples, on Node and on Bun. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {spawn, spawnSync} from 'node:child_process';
 import {existsSync, readFileSync} from 'node:fs';
 import {mkdtemp, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {createInterface} from 'node:readline';
 import {fileURLToPath, pathToFileURL} from 'node:url';
-import {startGallery} from '../src/gallery.mjs';
+import {stage, startGallery} from '../src/gallery.mjs';
 
 const runtime = globalThis.Bun ? 'bun' : 'node';
-const cli = fileURLToPath(new URL('../src/cli.mjs', import.meta.url));
 
 test('the gallery stages one route per example under the mount prefix', async () => {
     const app = await startGallery({runtime, port: 0, mountPath: '/js/', serverlessDownloadUrl: '/downloads/gallery.zip'});
     const get = path => fetch(app.url + path);
     try {
         assert.equal(app.galleryUrl, `${app.url}/js/`);
+        assert.equal(readFileSync(join(app.pages, 'index_aux.js'), 'utf8'),
+            "export {IndexLogic as Logic} from '@gramlot/gramlot/page';\n");
         const framed = readFileSync(`${app.pages}/pages/00-html_svg/01-html_basics/01-hello_world.js`, 'utf8');
         const full = readFileSync(`${app.pages}/pages/05-grid/13_editing.js`, 'utf8');
         assert.ok(framed.includes("super.main(root.main({class: 'example-page stack'}), ...args)"));
@@ -61,10 +60,11 @@ test('the gallery stages one route per example under the mount prefix', async ()
         }
         assert.equal((await get('/js/pages/02-binding/02-editing/03-forms.css')).status, 200);
         const aux = await get('/js/pages/03-controllers/01-logic/03-named_logic_aux.js');
-        assert.equal(await aux.text(), 'export * from "/js/pages/03-controllers/01-logic/03-named_logic.js";\n');
-        const logic = await get('/js/pages/03-controllers/01-logic/03-named_logic.js');
-        assert.ok(logic.headers.get('content-type').startsWith('text/javascript'));
-        assert.match(await logic.text(), /export class Logic/);
+        assert.match(aux.headers.get('content-type'), /^text\/javascript/);
+        assert.match(await aux.text(), /gramlot\.addProxy\('logic',/);
+        const lesson = await get('/js/pages/03-controllers/01-logic/03-named_logic.js');
+        assert.match(lesson.headers.get('content-type'), /^text\/plain/);
+        assert.match(await lesson.text(), /export class Page extends GalleryPage/);
         assert.equal((await get('/js/pages/03-controllers/01-logic/03-named_logic.md')).headers.get('content-type'), 'text/plain');
         for (const path of ['/js/gallery/dist/gallery.js', '/js/gallery/dist/frame.js', '/js/gallery/gallery.css',
             '/js/assets/branding/svg/gramlot-horizontal-primary.svg', '/js/themes/gramlot-base/theme.css', '/js/assets/gramlot.js']) {
@@ -108,37 +108,26 @@ test('the companion of an example re-exports every name of its module: valid wit
     }
 });
 
-test('the command: usage, unknown runtime or option, invalid port', () => {
-    const run = (...args) => spawnSync(process.execPath, [cli, ...args], {encoding: 'utf8'});
-    assert.match(run('--help').stdout, /gramlot node gallery/);
-    for (const [args, message] of [[['deno', 'gallery'], /Usage/], [['node', 'serve'], /Usage/],
-        [['node', 'gallery', '--verbose'], /Unknown option --verbose/], [['node', 'gallery', '--port', 'x'], /Invalid port/],
-        [['node', 'gallery', '--catalog', 'catalog.json'], /--catalog needs a value/]]) {
-        const result = run(...args);
-        assert.equal(result.status, 1, args.join(' '));
-        assert.match(result.stderr, message);
-    }
-});
-
-test('the command runs the gallery on the other runtime when asked', async () => {
-    const other = runtime === 'node' ? 'bun' : 'node';
-    if (spawnSync(other, ['--version']).error) return;
-    const child = spawn(process.execPath, [cli, other, 'gallery', '--port', '0'], {stdio: ['ignore', 'pipe', 'inherit']});
-    try {
-        const line = await new Promise((done, fail) => {
-            createInterface({input: child.stdout}).once('line', done);
-            child.once('exit', code => fail(new Error(`exit ${code}`)));
-        });
-        assert.match(line, new RegExp(`^Gramlot gallery \\(${other}\\): http://127\\.0\\.0\\.1:\\d+/$`));
-        assert.equal((await fetch(line.split(': ')[1])).status, 200);
-    } finally {
-        child.kill('SIGTERM');
-        await new Promise(done => child.exitCode !== null ? done() : child.once('exit', done));
-    }
-});
-
 test('neither runtime ships a setup quick-start catalogue', () => {
     for (const name of ['node', 'bun']) {
         assert.equal(existsSync(new URL(`../gallery/${name}/catalog.json`, import.meta.url)), false);
+    }
+});
+
+test('stage writes a gallery into a folder of an application with its own prefix', async () => {
+    const folder = await mkdtemp(join(tmpdir(), 'gramlot-stage-'));
+    try {
+        const assets = await stage(folder, [], '/one', '/downloads/gallery.zip', {runtime});
+        const index = readFileSync(join(folder, 'index.js'), 'utf8');
+        assert.ok(index.includes('logoUrl = "/one/assets/branding/svg/gramlot-horizontal-primary.svg"'));
+        assert.match(index, /serverlessDownloadUrl = "\/downloads\/gallery.zip"/);
+        const lesson = readFileSync(join(folder, 'pages/00-html_svg/01-html_basics/01-hello_world.js'), 'utf8');
+        assert.ok(lesson.includes('root.script({src: "/one/gallery/dist/frame.js"})'));
+        // The asset URLs do not carry the prefix: the host adds it.
+        assert.ok(Object.hasOwn(assets, '/gallery/dist/frame.js'));
+        assert.ok(Object.keys(assets).every(url => !url.startsWith('/one/')));
+        await assert.rejects(stage(folder, [], '', null, {runtime: 'deno'}), /Unknown runtime: deno/);
+    } finally {
+        await rm(folder, {recursive: true, force: true});
     }
 });

@@ -9,7 +9,6 @@ const usage = `Usage:
   npm create @gramlot page <folder>    pages/index.js: one page, built to index.html
   npm create @gramlot site <folder>    pages/: a site, built to dist/
   npm create @gramlot <folder>         asks: page or site?`;
-const own = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 
 /** The package.json of the new project; the build script depends on the template. */
 function manifest(name, template) {
@@ -21,9 +20,9 @@ function manifest(name, template) {
             'start:bun': 'bun serve.mjs',
         },
         dependencies: {
-            '@gramlot/gramlot': '>=0.5.0 <0.6.0',
-            '@gramlot/gramlot-js-server': `>=${own.version}`,
-            '@gramlot/gramlot-serverless': `>=${own.version}`,
+            '@gramlot/gramlot': '*',
+            '@gramlot/gramlot-js-server': '*',
+            '@gramlot/gramlot-serverless': '*',
         },
     };
 }

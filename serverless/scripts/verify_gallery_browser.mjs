@@ -1,28 +1,28 @@
-/**
- * The command `gramlot-serverless gallery` opened from disk in a real browser:
- * `node scripts/verify_gallery_browser.mjs PLAYWRIGHT_ENTRY [ENGINE]`.
- * The gallery page loads its logo, script and theme, opens an example in its frame and passes
- * the theme to it; every example starts without errors or network requests, and b08, c03 and
- * c08 call methods of the Logic of their page module.
- */
+/** Exercise the exported site from disk with networking disabled. */
 import assert from 'node:assert/strict';
-import {galleryRow, galleryRoutes} from '../../scripts/gallery-navigation.mjs';
 import {execFileSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import {mkdtemp, rm} from 'node:fs/promises';
 import {createRequire} from 'node:module';
 import {tmpdir} from 'node:os';
-import {join, resolve} from 'node:path';
+import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 
-const [playwrightEntry, engineName = 'chromium'] = process.argv.slice(2);
-if (!playwrightEntry) throw new Error('Usage: verify_gallery_browser.mjs PLAYWRIGHT_ENTRY [ENGINE]');
+const [playwrightEntry, engineName = 'chromium', directory] = process.argv.slice(2);
+if (!playwrightEntry) throw new Error('Usage: verify_gallery_browser.mjs PLAYWRIGHT_ENTRY [ENGINE] [DIRECTORY]');
 const catalog = createRequire(import.meta.url).resolve('@gramlot/gramlot-examples/catalog.json');
-const routes = Object.fromEntries([catalog, fileURLToPath(new URL('../gallery/catalog.json', import.meta.url))]
-    .flatMap(file => JSON.parse(readFileSync(file, 'utf8')).families.flatMap(family => family.examples.map(item => [item.key, `pages/${family.folder}/${item.folder}`]))));
-const keys = Object.keys(routes);
+const routes = {};
+for (const group of ['pages', 'chart_gallery', 'documentation_gallery', 'tutorial_gallery', 'serverless']) {
+    const file = group === 'pages' ? catalog : group === 'serverless'
+        ? fileURLToPath(new URL('../gallery/catalog.json', import.meta.url)) : join(dirname(catalog),group,'catalog.json');
+    for (const family of JSON.parse(readFileSync(file, 'utf8')).families) {
+        for (const item of family.examples) {
+            const prefix = group === 'serverless' ? 'pages' : group;
+            routes[item.key] = `${prefix}/${family.folder}/${item.folder}`;
+        }
+    }
+}
 
-// One behaviour per page with named logic, from scripts/verify_pages_browser.mjs of gramlot-examples.
 const LOGIC = {
     async 'grid-charts'(page) {
         await page.locator('#sales-chart-view svg').waitFor();
@@ -64,7 +64,7 @@ async function open(context, url) {
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    page.on('requestfailed', request => console.error('Failed request:', request.url(), request.failure()?.errorText));
+    page.on('requestfailed', request => errors.push(request.url() + ': ' + request.failure()?.errorText));
     page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
     await page.goto(url);
     await page.waitForFunction(() => ['started', 'failed'].includes(window.gramlot?.state)).catch(error => { throw new Error(`${error.message}; ${errors.join('; ')}`); });
@@ -76,37 +76,114 @@ const folder = await mkdtemp(join(tmpdir(), 'gramlot-static-gallery-check-'));
 const engine = (await import(pathToFileURL(resolve(playwrightEntry))))[engineName];
 const browser = await engine.launch({headless: true});
 try {
-    const output = join(folder, 'gallery');
-    execFileSync(process.execPath, [fileURLToPath(new URL('../src/cli.js', import.meta.url)), 'gallery', output], {stdio: 'inherit'});
-    const context = await browser.newContext();
+    const output = directory ? resolve(directory) : join(folder, 'gallery');
+    if (!directory) execFileSync(process.execPath, [fileURLToPath(new URL('../src/cli.js', import.meta.url)), 'gallery', output], {stdio:'inherit'});
+    const context = await browser.newContext({offline:engineName !== 'webkit', locale:'en-US'});
+    context.setDefaultTimeout(15000);
+    // WebKit's offline flag also rejects file: navigations.
+    await context.route(/^https?:/, route => route.abort());
     const external = [];
-    await context.route(/^https?:/, route => { external.push(route.request().url()); return route.abort(); });
-
-    const {page, errors} = await open(context, pathToFileURL(join(output, 'index.html')).href);
-    assert.equal(await page.locator('link[rel=manifest]').count(), 0, 'file exports do not fetch a web-only manifest');
-    await page.waitForFunction(() => document.querySelector('.gramlot-index-header img')?.complete);
-    assert.ok(await page.evaluate(() => document.querySelector('.gramlot-index-header img').naturalWidth > 0), 'logo');
-    assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--gramlot-brand-blue').trim()), '#235db2');
-    await page.locator('#gallery-navigation-tree').getByText('Features', {exact:true}).click();
-    await page.locator('#feature-tree').waitFor({state:'visible'});
-    assert.equal(await page.locator('#gallery-navigation-tree .node[data-path=features]').evaluate(node => node.nextElementSibling === null), true);
-    await (await galleryRow(page, 'c03')).click();
-    const frame = page.frameLocator('#frame-single');
-    await frame.locator('#final').waitFor();
-    assert.equal(await frame.locator('#final').textContent(), '80');
-    assert.equal(await page.getAttribute('#frame-single', 'src'), `${galleryRoutes.c03}/index.html`);
-    const settings = page.getByRole('button', {name:'Settings', exact:true});
+    context.on('request', request => { if (/^https?:/.test(request.url())) external.push(request.url()); });
+    const address = route => pathToFileURL(join(output, route, 'index.html')).href;
+    const {page, errors} = await open(context, address(''));
+    assert.equal(await page.locator('link[rel=manifest]').count(), 0);
+    const frame = async (root, url) => {
+        const child = root.frameLocator(`iframe[src*="${url}"]`).first();
+        await child.locator('#gramlot-root > *').first().waitFor({state:'attached'});
+        return child;
+    };
+    const base = await frame(page, 'pages/index.html');
+    await frame(base, '00-index/index.html');
+    assert.equal(await page.locator('#gallery-search-button').count(), 0);
+    const settings = page.locator('#multiframe-settings-button');
     await settings.click();
-    await page.locator('#index-theme input').fill('Dark');
-    await page.locator('#index-theme').getByRole('option', {name:'Dark', exact:true}).click();
+    await page.locator('#gallery-label-position').waitFor();
+    await page.locator('#gallery-touch-mode').waitFor();
     await settings.click();
-    await frame.locator('html[data-theme="dark"]').waitFor({state: 'attached'});
-    assert.deepEqual(errors, [], 'gallery page');
+    const index = page.frames().find(f => f.url() === address('pages'));
+    await index.evaluate(url => gramlot.publish('galleryOpen', {url}), routes.c03.slice(6) + '/index.html?wrapper=data,gallery');
+    const example = await frame(base, '03-named_logic/index.html');
+    await example.locator('#final').waitFor();
+    assert.equal(await example.locator('#final').textContent(), '80');
+    await page.evaluate(() => gramlot.data.setItem('multiframe.theme', 'dark'));
+    await example.locator('html[data-theme="dark"]').waitFor({state:'attached'});
+    for (const [i, group] of ['tutorial_gallery', 'chart_gallery', 'documentation_gallery'].entries()) {
+        await page.locator('#multiframe-frame_' + (i+1)).click();
+        await frame(await frame(page, group + '/index.html'), '00-index/index.html');
+    }
+    assert.deepEqual(errors, []);
     await page.close();
 
-    for (const key of keys) {
-        const {page, errors} = await open(context, pathToFileURL(join(output, routes[key], 'index.html')).href);
-        assert.ok(await page.evaluate(() => document.getElementById('gramlot-root').childElementCount > 0), key);
+    const check = async (route, action, wrapper = 'data,gallery') => {
+        const {page, errors} = await open(context, address(route) + (wrapper ? '?wrapper=' + wrapper : ''));
+        try {
+            await action(page);
+            assert.deepEqual(errors, [], route);
+        } finally { await page.close(); }
+    };
+    await check(routes.c03, async page => {
+        assert.equal(await page.locator('.gramlot-gallery-frame').count(), 0);
+        await LOGIC.c03(page, selector => page.locator(selector).textContent());
+    }, 'data');
+    await check(routes['serverless-02'], async page => {
+        assert.equal(await page.locator('.gramlot-gallery-frame').count(), 0);
+    }, '');
+    await check('pages/04-rpc/02-remote_data/01-remote', async page => {
+        await page.selectOption('#record','chair');
+        await page.waitForFunction(() => document.querySelector('#stock')?.textContent === '12 in stock');
+    });
+    await check('pages/04-rpc/02-remote_data/01-remote', async page => {
+        await page.locator('header').getByRole('button', {name:'Inspector'}).click();
+        await page.locator('gramlot-tools-inspector').waitFor({state:'attached'});
+        assert.equal(await page.evaluate(() => document.querySelector('gramlot-tools-inspector').gramlot === gramlot), true);
+    });
+    await check('pages/04-rpc/02-remote_data/02-cached_remote', async page => {
+        await page.selectOption('#product','products.chair');
+        await page.waitForFunction(() => document.querySelector('#rule')?.textContent.includes('assembly'));
+        await page.selectOption('#product','products.lamp');
+        await page.waitForFunction(() => document.querySelector('#rule')?.textContent.includes('bulbs'));
+    });
+    await check('pages/04-rpc/02-remote_data/03-data_remote', async page => {
+        await page.selectOption('#table','drinks');
+        await page.waitForFunction(() => document.querySelector('#menu')?.textContent.includes('Water'));
+    });
+    await check(routes.upload_queue, async page => {
+        const uploader = page.locator('#upload-demo');
+        await uploader.locator('input[type=file]').setInputFiles({name:'sample.bin', mimeType:'application/octet-stream', buffer:Buffer.alloc(600000)});
+        await uploader.getByRole('button', {name:'Upload', exact:true}).click();
+        await page.waitForFunction(() => gramlot.data.getItem('uploadDemo.queue').getNodes()[0].value.getItem('status') === 'completed');
+        assert.equal(await page.evaluate(() => gramlot.data.getItem('uploadDemo.queue').getNodes()[0].value.getItem('loaded')), 600000);
+    });
+    await check('pages/03-controllers/03-events/05-frame_messages', async page => {
+        const child = await frame(page, 'wrapper=data#child');
+        assert.equal(await child.locator('.gramlot-gallery-frame').count(), 0);
+        await page.click('#send-child');
+        await child.getByText('Hello', {exact:true}).first().waitFor();
+        await child.locator('#reply').click();
+        await page.waitForFunction(() => document.querySelector('#received').textContent === 'Hello');
+    });
+    await check(routes.l08, async page => {
+        const child = await frame(page, 'wrapper=data');
+        assert.equal(await child.locator('.gramlot-gallery-frame').count(), 0);
+    });
+    await check('pages/05-containers/08-gallery_tray', async page => {
+        await page.selectOption('#tray-example', 'c03');
+        await page.click('#tray-add');
+        const child = await frame(page, '03-named_logic/index.html?wrapper=data');
+        await child.locator('#final').waitFor();
+        assert.equal(await child.locator('.gramlot-gallery-frame').count(), 0);
+    });
+    console.log('PASS indexes, settings, wrappers, remote data, block upload and nested frames');
+    const keys = Object.keys(routes);
+    async function verify(key) {
+        const {page, errors} = await open(context, address(routes[key]) + '?wrapper=data,gallery');
+        assert.equal(await page.locator('.gramlot-gallery-frame').count(), 1, key);
+        assert.ok(await page.evaluate(() => gramlot.data.getItem('_gramlot.gallery.javascript').length > 0), key);
+        await page.getByRole('tab', {name:'Explanation', exact:true}).first().click();
+        await page.locator('.gallery-explanation').first().waitFor();
+        await page.getByRole('tab', {name:'Code', exact:true}).first().click();
+        await page.locator('gramlot-code-mirror:visible').first().waitFor();
+        await page.getByRole('tab', {name:'Example', exact:true}).first().click();
         await LOGIC[key]?.(page, selector => page.locator(selector).textContent());
         const expectedErrors = [];
         if (key === 'html_editor') {
@@ -118,6 +195,14 @@ try {
         assert.deepEqual(errors, expectedErrors, key);
         await page.close();
     }
+    const queue = [...keys];
+    await Promise.all(Array.from({length:4}, async () => {
+        while (queue.length) {
+            const key = queue.shift();
+            try { await verify(key); }
+            catch (error) { throw new Error(routes[key], {cause:error}); }
+        }
+    }));
     assert.deepEqual(external, []);
     console.log(`${engineName} ${browser.version()} PASS gramlot-serverless gallery from disk: gallery page, frame and theme, ` +
         `${keys.length} examples, Logic of b08, c03 and c08, no errors or network requests`);

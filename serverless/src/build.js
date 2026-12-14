@@ -24,7 +24,7 @@ const sha256 = text => createHash('sha256').update(text);
  * (`connect-src *`) until the page can declare its own CSP. */
 function policy(script, nonce) {
     return `default-src 'none'; script-src 'sha256-${sha256(script).digest('base64')}' 'nonce-${nonce}' 'unsafe-eval' blob:; worker-src blob:; ` +
-        "style-src 'unsafe-inline'; img-src data: blob:; connect-src *; base-uri 'none'; form-action 'none'";
+        "style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src *; base-uri 'none'; form-action 'none'";
 }
 
 /** Bundle one JS Page into one HTML file. The page module is imported, as GramlotFileServer does, to

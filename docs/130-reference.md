@@ -10,22 +10,23 @@ Document ID: **GS-130**.
 
 Block ID: **GS-130-005**.
 
-`@gramlot/gramlot-serverless` (`serverless/package.json`) declares four entries, Node 22
+`@gramlot/gramlot-serverless` (`serverless/package.json`) declares five entries, Node 22
 or later:
 
 | Import | Export | Where it runs |
 | --- | --- | --- |
 | `@gramlot/gramlot-serverless` | `build({page, output})` | Node, at build time |
 | `@gramlot/gramlot-serverless/directory` | `buildDirectory({pages, output, assets})`, `folderPages(folder)` | Node, at build time |
-| `@gramlot/gramlot-serverless/standalone` | `mount(options)` | Browser window |
+| `@gramlot/gramlot-serverless/package` | `buildPackage({page, output})`, `buildReader({output})` | Node, at build time |
+| `@gramlot/gramlot-serverless/standalone` | `mount(options)`, `mountPackage(text, options)` | Browser window |
 | `@gramlot/gramlot-serverless/gramlot-worker-server` | `GramlotWorkerServer` | Web Worker |
 
 Command `gramlot-serverless` (`bin` of the package; from the checkout,
-`node serverless/src/cli.js`): `build PAGE.js -o OUTPUT.html`, `build FOLDER -o
-OUTPUT`, `gallery OUTPUT [--catalog CATALOG.json PAGES]...`
-([GS-120-005](120-configuration.md)). Dependencies: `@genrojs/builders >=0.6.0`,
-`esbuild`. Peer dependencies: `@gramlot/gramlot >=0.5.0 <0.6.0`; `@gramlot/gramlot-examples
->=0.3.26` is optional, needed by `gallery` only.
+`node serverless/src/cli.js`): `build PAGE.js -o OUTPUT.html`, `build PAGE.js -o
+OUTPUT.grmltx`, `build FOLDER -o OUTPUT`, `reader -o READER.html`, `gallery OUTPUT
+[--catalog CATALOG.json PAGES]...`
+([GS-120-005](120-configuration.md)). Dependencies: `@genrojs/builders`,
+`esbuild`. Peer dependencies: `@gramlot/gramlot`; `@gramlot/gramlot-examples` is optional, needed by `gallery` only.
 
 <a id="gs-130-010"></a>
 
@@ -38,7 +39,7 @@ Block ID: **GS-130-010**.
   stylesheets through the core `HtmlBuilder`, with the policy of
   [GS-120-015](120-configuration.md). Errors: `TypeError` for the extensions, for
   a `*_aux` page, for a module without `Page` and for a stylesheet that cannot be
-  inlined; `Two logic modules for one page`; esbuild errors for the bundle, `HtmlBuilder changed the runtime script: its CSP hash would not match`
+  inlined; `Page.js_auto_requires must be a string`, `Page.js_auto_requires names one file`; esbuild errors for the bundle, `HtmlBuilder changed the runtime script: its CSP hash would not match`
   if the rendered script differs from the hashed one.
 - `buildDirectory({pages, output, assets = []}) → Promise<{output, routes}>`.
   Validates everything before writing, stages the directory and renames it over a
@@ -65,9 +66,11 @@ Block ID: **GS-130-015**.
   `data`, `src.remoteSource(node, method, params)`, `dispose()`. In the export,
   `rpc.transport` is the `WorkerTransport` and `dispose()` terminates the Worker.
 - `WorkerTransport` (`serverless/src/worker-transport.js`): `open(signal)` resolves
-  with `{pageId, title, resources, capabilities, nameSyntax}`; `call(text, signal)` sends a
-  request envelope (TYTX text) and resolves with the response envelope text, as the
-  core `HttpTransport`; `close(pageId)` sends the close message; `dispose(error)`;
+  with `{pageId, title, resources, capabilities, nameSyntax}`; `call(text, signal, contentType)`
+  sends a request envelope (TYTX text) and resolves with the JSONL answer text, as the
+  core `HttpTransport`; it ignores `contentType`, because the Worker has one channel. With the `main`
+  option `{source, data}` of a `.grmltx` package, the first `main` call answers those blocks and does not
+  reach the Worker ([GS-130-045](130-reference.md)). `close(pageId)` sends the close message; `dispose(error)`;
   `pending` (outstanding requests), `closed`. A Worker `error` or `messageerror`
   event disposes it and rejects every pending request. It declares no
   `supportsCallSync`: `gramlot.rpc.callSync` throws and a `dataRemote` with `sync`
@@ -84,11 +87,11 @@ Block ID: **GS-130-015**.
   | Window sends | Worker answers |
   | --- | --- |
   | `{id, open: true}` | `{id, open: {pageId, title, resources, capabilities: [], nameSyntax}}` |
-  | `{id, text}`, `text` the request envelope | `{id, text}`, `text` the response envelope of `call` |
+  | `{id, text}`, `text` the request envelope | `{id, text}`, `text` the JSONL [answer](https://gramlot.readthedocs.io/en/latest/docs/public/101-server-protocol.html#gc-101-020) of `call` |
   | `{pageId}`, no `id` | nothing; the page is closed |
 
   Outcomes (`page_expired`, `not_found`, `not_authenticated`, `not_authorized`,
-  `application_error`) travel inside the response envelope. A failed open, an
+  `application_error`) travel inside the answer envelope. A failed open, an
   envelope that `call` refuses (`InvalidRequest`) and an unknown message
   (`Unknown Worker message`) answer `{id, error: {name, message}}`. The owner is
   null; `auth` rules answer `not_authenticated`.
@@ -131,12 +134,12 @@ Block ID: **GS-130-025**.
 | Script | Checks |
 | --- | --- |
 | `npm test` | Exporter output and failure handling, stylesheets, page logic, directory and folder export, gallery, bundles, `GramlotWorkerServer` and transport, `mount`, the quick start with typing (jsdom) |
-| `serverless/scripts/verify_page_module_browser.mjs PLAYWRIGHT [ENGINE]` | A page with `Page` and `Logic` in one module, a core theme, `Page.css` and its stylesheet, and a page whose `Logic` imports `Bag` and `createDecimal` from `@gramlot/gramlot/page`, each as one file and as a directory |
+| `serverless/scripts/verify_page_module_browser.mjs PLAYWRIGHT [ENGINE]` | A page with `Page` and its `Logic` in `page_aux.js`, a core theme, `Page.css` and its stylesheet, and a page whose `Logic` imports `Bag` and `createDecimal` from `@gramlot/gramlot/page`, each as one file and as a directory |
 | `serverless/scripts/verify_gallery_browser.mjs PLAYWRIGHT [ENGINE]` | `gramlot-serverless gallery` from disk: the gallery page, frames and theme, every example, the `Logic` of the examples that call its methods |
 | `serverless/scripts/verify_quickstart_browser.mjs PLAYWRIGHT [ENGINE] [EXECUTABLE]` | The quick start as one file and as a directory export in a real browser: initial values, typing, the stylesheet, no HTTP(S) |
 | `serverless/scripts/verify_export_browser.mjs HTML PLAYWRIGHT EXECUTABLE TEXT [METHOD] [ENGINE]` | An exported file: `main`, live Source edits, optional `remoteSource`, Worker termination, no HTTP(S) |
 | `serverless/scripts/verify_inline_browser.mjs HTML PLAYWRIGHT [EXECUTABLE] [ENGINE]` | An exported file with inline code (`examples/inline-code`): formula, controller, `==`, `_if`/`_else`, `action`, `connect_onclick` and a remote Source, no CSP violation, no HTTP(S) |
-| `serverless/scripts/verify_worker_sentinel_browser.mjs PLAYWRIGHT [ENGINE] [EXECUTABLE]` | The core fixture `avvio` (Page and Logic in one module) under the policy of the single file: the Logic runs in the window only, a tampered copy blocked (needs a linked core checkout) |
+| `serverless/scripts/verify_worker_sentinel_browser.mjs PLAYWRIGHT [ENGINE] [EXECUTABLE]` | The core fixture `avvio` (Page, with its Logic in `page_aux.js`) under the policy of the single file: the Logic runs in the window only, a tampered copy blocked (needs a linked core checkout) |
 | `serverless/scripts/verify_shared_sanitizer_browser.mjs PLAYWRIGHT [ENGINE]` | File-origin grid editing and Data updates, shared runtime and lazy Markdown, editor identity and sanitization, with HTTP(S) blocked |
 | `scripts/check_docs.py` | Paired guides and Sphinx build of both views |
 
@@ -146,30 +149,20 @@ Block ID: **GS-130-025**.
 
 Block ID: **GS-130-030**.
 
-```sh
-gramlot-serverless gallery OUTPUT [--catalog CATALOG.json PAGES]...
-```
+`gramlot-serverless gallery OUTPUT [--catalog CATALOG.json PAGES]...` builds a directory.
+Open `OUTPUT/index.html` directly from disk. Keep the directory together.
+The default menu opens Base, Tutorial, Chart and Documentation. Advanced needs hosted
+services. Registration form and additional environment catalogues appear in Base.
+An explicit common catalogue replaces the default set. As with `buildDirectory`,
+a previous export at the destination is replaced.
 
-writes the gallery of `@gramlot/gramlot-examples` as a directory that opens from
-disk: `OUTPUT/index.html` is the gallery page, each example is the route
-`<key>/` (`OUTPUT/<key>/index.html`). It holds every family of the common
-`catalog.json` of the installed examples package, the registration-form example (`serverless-02`, the page
-of `npm create @gramlot page`) and the families of
-each `--catalog`. The command prints `Built <output>: the gallery and <n> examples;
-open index.html`.
-
-The gallery page is the browser-safe `GalleryPage` of gramlot-examples with its
-texts and descriptions as data; each example extends its page with the gallery frame script, links
-its stylesheet and takes the `Logic` of its page module when it exports one; an example without `Logic` has no companion. The staged example class also receives galleryUrls, a map from route keys to relative HTML files. The carousel uses this map for its nested frames, so the same selection works from disk and under a static-host prefix. The directory follows the
-rules of `buildDirectory`: a previous gallery at `OUTPUT` is replaced. The export includes the common catalogue and Registration form; its size
-depends on the installed examples and runtime, since every route holds its Worker. Without
-`@gramlot/gramlot-examples` the command answers `The gallery needs
-@gramlot/gramlot-examples: npm install @gramlot/gramlot-examples`.
-
-Setup quick starts remain in the server README and tutorials; the gallery does
-not include their sections or routes. Registration form remains an application
-example in the standalone gallery.
-
+Each index holds its navigation Bag. Every lesson has its own Worker, relative URL
+and embedded resources. The Page runs `main` on a bare URL. `?wrapper=data`
+applies the lesson's initial TYTX. `?wrapper=data,gallery` also builds Example,
+Explanation and read-only Code. The Worker needs no filesystem. The browser loads
+the gallery proxy and the lesson's automatic companion. Stack and Gallery tray
+select the data-only wrapper. The build includes source texts in the exported
+files, so only export examples intended for the reader.
 
 <a id="gs-130-035"></a>
 
@@ -205,9 +198,11 @@ Development route update, 2026-10-20: explicit buildDirectory page maps may use 
 
 Block ID: **GS-130-040**.
 
-The Worker advertises `upload` and receives the browser-selected File after the
-shared preparation request. It reads at most 256 KiB at a time, reports progress
-and returns the application target outcome. A JavaScript Page registers its
+The Worker advertises `upload`. After preparation the browser reads the selected
+file and sends ordered `Uint8Array` blocks of up to 256 KiB. Each message carries
+`pageId`, `transferId`, `authorization`, `offset` and `block`. The shared engine
+reports progress from confirmed offsets and checks status after a lost reply.
+The final block returns the target outcome. A JavaScript Page registers its
 operation with `Page.registerUpload('method')`; the method returns an
 `UploadTarget` imported from `@gramlot/gramlot/page`. It validates its untrusted
 metadata and chooses its destination. The target implements `write`, `finish`,
@@ -221,26 +216,65 @@ is unsaved. The shared queue does not retry an uncertain outcome automatically.
 Browser page Logic may import `BrowserCameraProvider` from the shared Gramlot runtime and explicitly attach it to `page.dvc`. The provider and camera preview run in the window; the Worker continues to own page execution and upload operations. Capture requires a secure browser context and user permission.
 
 
-Worker upload qualification (2026-11-01): Chromium passes from a file-origin
-export, including attachments saved after their parent record. WebKit passes the
-same export served over HTTP, but file-origin upload fails with NotReadableError
-when its Worker reads the File. A native-only probe reproduces the problem; see
-[WebKit bug 258443](https://bugs.webkit.org/show_bug.cgi?id=258443). No alternate
-transfer protocol is implemented. Do not claim file-origin upload support on
-WebKit from the otherwise successful serverless tests.
-
+The older whole-file Worker failed to read a selected File in WebKit from
+`file://`. The current client reads blocks in the window. Qualify browser
+support with the actual file picker and transfer on each target platform.
 
 The following Chromium probes exercise real Worker transfers from file-origin
 exports. Run from the repository root after building the core collections:
 
 - `node serverless/scripts/verify_upload_browser.mjs PLAYWRIGHT`: bounded chunks,
   byte progress, per-file metadata and the reconciled outcome in one HTML file.
-- `node serverless/scripts/verify_upload_ui_browser.mjs PLAYWRIGHT GALLERY`: file
+- `node serverless/scripts/verify_upload_ui_browser.mjs PLAYWRIGHT`: file
   selection and manual upload through the shared widget in a directory export.
-- `node serverless/scripts/verify_upload_after_save_browser.mjs PLAYWRIGHT GALLERY`:
+- `node serverless/scripts/verify_upload_after_save_browser.mjs PLAYWRIGHT`:
   files stay queued until the record-save signal, then carry the record context
   separately from per-file metadata.
 
-`PLAYWRIGHT` is the absolute path to Playwright's module; `GALLERY` is the absolute
-path to the examples gallery module exporting `buildGallery`. These checks do not
+`PLAYWRIGHT` is the absolute path to Playwright's module. These checks do not
 claim WebKit file-origin upload support or enable a public HTTP upload endpoint.
+
+<a id="gs-130-045"></a>
+
+## 045 · The .grmltx package
+
+Block ID: **GS-130-045**.
+
+`gramlot-serverless build PAGE.js -o OUTPUT.grmltx` writes one page as one `.grmltx`
+file (GC-230 §020 of the core). `gramlot-serverless reader -o READER.html` writes the
+offline reader: one HTML file with the serverless runtime and a file input. The user
+opens the reader from disk and chooses a `.grmltx` file; the reader starts the page.
+
+- `buildPackage({page, output}) → Promise<{output, bytes, sha256}>`
+  (`@gramlot/gramlot-serverless/package`). The page file must be `.js`. The export runs
+  `main` in Node through the core `GramlotFileServer` on the folder of the page. The
+  Source block, and the Data block when present, are the blocks of its answer. A failed
+  `main` raises. The icons and metaformats of its answer envelope go in the header of
+  the file.
+- The resources are those of the single file of `build`. The Worker script has the
+  realm `worker` and the path `assets/workers/index.js`. The page logic, the collections
+  and the libraries have the realm `window`. The CSS that the Worker names has the realm
+  `asset`. The path of a resource is the URL that the Worker returns, without its first
+  `/`.
+- `buildReader({output}) → Promise<{output, bytes, sha256}>` writes the reader. Its
+  policy is the policy of the single file, with `blob:` in `style-src` and `font-src`.
+- `mountPackage(text, options) → Promise<Gramlot>` (`/standalone`) starts the page of a
+  `.grmltx` text. It gives each resource a Blob URL under its path. It starts the
+  Worker with the worker resource and calls `mount` with the other resources as
+  `modules`, by the URL `/<path>`. The page installs the packaged Data, then mounts the
+  packaged Source. The Worker does not run `main`: `WorkerTransport` answers the first
+  `main` call with the packaged blocks (`main` option of `mount`). The envelope of that
+  answer carries the packaged icons and metaformats, so the page receives them as from
+  any `source` answer. Remote Source and endpoints go to the Worker.
+- Limits: resolvers in the packaged Source are signed with no page secret, so the
+  Worker refuses their `resolver` requests.
+
+Checks: `serverless/tests/package.test.js`;
+`serverless/scripts/verify_package_browser.mjs READER PACKAGE PLAYWRIGHT EXECUTABLE TEXT
+[METHOD] [ENGINE]` (a package from disk in a new browser context, the packaged Source,
+no `main` call to the Worker, a remote Source); `verify_package_gallery_browser.mjs
+PLAYWRIGHT [EXECUTABLE] [ENGINE]` (two gallery pages: the same text as on the Node
+server at the start, and after a remote Source and an endpoint);
+`verify_package_icons_browser.mjs READER PACKAGE PLAYWRIGHT EXECUTABLE [ENGINE]` (the
+package of `examples/package-icons`: the packaged icon on a button, the packaged
+metaformat on a boolean).

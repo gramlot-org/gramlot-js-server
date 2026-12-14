@@ -1,4 +1,4 @@
-/** Build the page-module fixture (Page and Logic in one module, core theme, Page.css and
+/** Build the page-module fixture (Page with its Logic in page_aux.js, core theme, Page.css and
  * page.css) and the typed-literals fixture (a Logic that imports Bag and createDecimal from the core page entry)
  * as one file and as a directory, then open each from disk in a real browser. */
 import assert from 'node:assert/strict';
@@ -43,7 +43,7 @@ try {
         assert.deepEqual(errors, []);
         await context.close();
         console.log(`${engineName} ${browser.version()} PASS ${artifact.endsWith('page.html') ? 'one file' : 'directory'}: ` +
-            `Logic of the page module, core theme, Page.css and page.css, no network or browser errors.`);
+            `Logic of page_aux.js, core theme, Page.css and page.css, no network or browser errors.`);
     }
     await build({page: typed, output: join(folder, 'typed.html')});
     await buildDirectory({pages: {index: typed}, output: join(folder, 'typed-site')});

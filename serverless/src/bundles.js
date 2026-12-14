@@ -1,12 +1,11 @@
 import {build as bundle} from 'esbuild';
 import {absentPackagePlugin, libraryPlugin} from '@gramlot/gramlot/build-plugins';
 import {coreAssetPlugin} from './collection-assets.js';
-import {SourceBag} from '@genrojs/builders';
-import {fromTytx} from '@genrojs/tytx';
 import {GramlotServer} from '@gramlot/gramlot/gramlot-server';
+import {InvalidResourceName, collectionAssets, parseRequires} from '@gramlot/gramlot/server';
 import * as core from '@gramlot/gramlot';
 import * as corePage from '@gramlot/gramlot/page';
-import {readFile, realpath, stat} from 'node:fs/promises';
+import {realpath, stat} from 'node:fs/promises';
 import {createRequire} from 'node:module';
 import {basename, dirname, extname, isAbsolute, join, relative, sep} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
@@ -58,16 +57,22 @@ export async function loadPage(page) {
     return module;
 }
 
-/** The page logic with the URL that names it, or null: the Logic export of the page module
- * foo.js, else the companion foo_aux.js beside it. Both at once raise an Error, as GramlotFileServer. */
+/** The page logic with the URL that names it, or null: the automatic JavaScript file of the page, which
+ * Page.js_auto_requires names (foo_aux.js for Page), beside the page file, as GramlotFileServer.resolveResources.
+ * The page file foo.js is the page on the Worker: its Logic export, if any, is not the page logic. */
 export async function logicModule(page, module) {
     const stem = basename(page, extname(page));
-    const aux = join(dirname(page), `${stem}_aux.js`);
-    const found = [];
-    if ('Logic' in module) found.push({file: page, url: `/${basename(page)}`});
-    if (await isFile(aux)) found.push({file: aux, url: `/${basename(aux)}`});
-    if (found.length === 2) throw new Error(`Two logic modules for one page: ${page} and ${aux}`);
-    return found[0] ?? null;
+    const PageClass = module.Page;
+    if (typeof PageClass.js_auto_requires !== 'string') {
+        throw new InvalidResourceName('Page.js_auto_requires must be a string');
+    }
+    const automatic = parseRequires(PageClass.js_auto_requires.replaceAll('{page}', stem));
+    if (automatic.length > 1) throw new InvalidResourceName('Page.js_auto_requires names one file');
+    for (const name of automatic) {
+        const companionJs = join(dirname(page), `${name}.js`);
+        if (await isFile(companionJs)) return {file: companionJs, url: `/${basename(companionJs)}`};
+    }
+    return null;
 }
 
 /** The same-name stylesheet foo.css beside the page file, or null. */
@@ -76,24 +81,56 @@ export async function pageStylesheet(page) {
     return await isFile(file) ? file : null;
 }
 
+/** The stylesheets of the collections of a page that are packaged with the core, in the order of
+ * GramlotServer.registerPage: each URL `<artifact>/<path>` of collection.css is the file `<path>` of the
+ * prepared artifact. A collection that is not packaged with the core has no entry. */
+export function collectionStylesheets(PageClass) {
+    const server = new GramlotServer();
+    const entries = new Map(collectionAssets().map(({url, file}) => [url, fileURLToPath(file)]));
+    const stylesheets = [];
+    for (const collection of server.pageCollections(PageClass)) {
+        const entry = entries.get(collection.module);
+        if (!entry) continue;
+        const hostRoot = collection.module.slice(0, -'assets/index.js'.length);
+        for (const url of collection.css ?? []) {
+            if (!url.startsWith(hostRoot)) throw new Error('Collection stylesheet escapes its artifact');
+            stylesheets.push({url, file: join(dirname(dirname(entry)), ...url.slice(hostRoot.length).split('/'))});
+        }
+    }
+    return stylesheets;
+}
+
 /** The URLs of the CSS of a page, in load order: its theme (GramlotServer.themeCss, the base theme unless
- * the page sets Page.css_theme), then Page.css. A repeated URL stays once, in its last position, as the Worker
- * returns them. */
+ * the page sets Page.css_theme), then the CSS of its collections, then Page.css. A repeated URL stays once,
+ * in its last position, as the Worker returns them. */
 export function pageStyleUrls(PageClass) {
     if (!Array.isArray(PageClass.css) || PageClass.css.some(url => typeof url !== 'string')) {
         throw new TypeError('Standalone Page.css must be an array of strings');
     }
-    const urls = [...new GramlotServer().themeCss(PageClass), ...PageClass.css];
+    const urls = [...new GramlotServer().themeCss(PageClass), ...collectionStylesheets(PageClass).map(({url}) => url),
+        ...PageClass.css];
     return urls.filter((url, index) => urls.lastIndexOf(url) === index);
 }
 
 /** The files of the CSS of one file: the theme and /themes/… of Page.css from the @gramlot/gramlot package,
- * any other URL of Page.css from the folder of the page; then foo.css. A repeated file stays once, in its last
- * position. */
+ * the CSS of the collections from their prepared artifacts, any other URL of Page.css from the folder of the
+ * page; then foo.css. A repeated file stays once, in its last position. */
 export async function inlineStylesheets(page, PageClass) {
+    const files = (await stylesheetFiles(page, PageClass)).map(({file}) => file);
+    return files.filter((file, index) => files.lastIndexOf(file) === index);
+}
+
+/** The CSS of one page as [{url, file}], in load order: each URL of pageStyleUrls with its file, as
+ * inlineStylesheets reads them, then foo.css with the URL /foo.css. */
+export async function stylesheetFiles(page, PageClass) {
     const folder = await realpath(dirname(page));
+    const collections = new Map(collectionStylesheets(PageClass).map(({url, file}) => [url, file]));
     const files = [];
     for (const url of pageStyleUrls(PageClass)) {
+        if (collections.has(url)) {
+            files.push({url, file: collections.get(url)});
+            continue;
+        }
         if (/^[a-z][a-z0-9+.-]*:/i.test(url) || url.startsWith('//')) {
             throw new TypeError(`One file cannot include the stylesheet ${url}: only local files are inlined`);
         }
@@ -109,37 +146,29 @@ export async function inlineStylesheets(page, PageClass) {
                 throw new TypeError(`Page.css ${url} is not a file in the folder of the page: ${folder}`);
             }
         }
-        files.push(file);
+        files.push({url, file});
     }
     const own = await pageStylesheet(page);
-    if (own) files.push(own);
-    return files.filter((file, index) => files.lastIndexOf(file) === index);
+    if (own) files.push({url: `/${basename(own)}`, file: own});
+    return files;
 }
 
 /** The Worker script: GramlotWorkerServer and the Page. The logic module runs in the window. */
 export async function workerBundle(page, options, {logic = null, stylesheet = null, inlineCss = false, collections = []} = {}) {
-    const dataFile = join(dirname(page), `${basename(page, extname(page))}_data.tytx`);
-    let initialData = null;
-    try { initialData = await readFile(dataFile, 'utf8'); }
-    catch (error) { if (error.code !== 'ENOENT') throw error; }
-    if (initialData !== null) {
-        const data = fromTytx(initialData);
-        if (!(data instanceof corePage.Bag) || data instanceof SourceBag) throw new TypeError('Initial page data must be a Data Bag');
-    }
     // The Worker keeps @xmldom/xmldom (it has no DOMParser); the libraries of components load only in the window.
     const result = await bundle({...options, metafile: true, plugins: [libraryPlugin, coreAssetPlugin], stdin: {
         resolveDir: dirname(page),
         contents: `import {GramlotWorkerServer} from ${JSON.stringify(workerServer)};
 import {Page} from ${JSON.stringify(page)};
-new GramlotWorkerServer(Page, ${JSON.stringify({logic, stylesheet, inlineCss, collections, initialData})});`,
+new GramlotWorkerServer(Page, ${JSON.stringify({logic, stylesheet, inlineCss, collections})});`,
     }});
     return {text: result.outputFiles[0].text, metafile: result.metafile};
 }
 
-/** The Logic export of the logic module as one ES module, imported by the window only. */
+/** Bundle the automatic browser file without executing it in Node. It can register proxies and export Logic. */
 export async function logicBundle(logic, options) {
     return (await bundle({...options, format: 'esm', plugins: [windowCore, absentPackagePlugin, libraryPlugin], stdin: {
         resolveDir: dirname(logic.file),
-        contents: `export {Logic} from ${JSON.stringify(logic.file)};`,
+        contents: `export * from ${JSON.stringify(logic.file)};`,
     }})).outputFiles[0].text;
 }

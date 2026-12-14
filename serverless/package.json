@@ -1,6 +1,6 @@
 {
   "name": "@gramlot/gramlot-serverless",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "No server: Gramlot pages open from one HTML file or a static directory; the page runs in a Web Worker of the browser.",
   "license": "Apache-2.0",
   "repository": {
@@ -16,12 +16,14 @@
   "exports": {
     ".": "./src/build.js",
     "./directory": "./src/build-directory.js",
+    "./package": "./src/build-package.js",
     "./standalone": "./src/standalone.js",
     "./gramlot-worker-server": "./src/gramlot-worker-server.js"
   },
   "files": [
     "src/build.js",
     "src/build-directory.js",
+    "src/build-package.js",
     "src/bundles.js",
     "src/cli.js",
     "src/gallery.js",
@@ -44,14 +46,14 @@
     "test:coverage": "mkdir -p coverage && node --test --experimental-test-coverage --test-reporter=lcov --test-reporter-destination=coverage/lcov.info --test-reporter=spec --test-reporter-destination=stdout tests/*.test.js"
   },
   "dependencies": {
-    "@genrojs/builders": ">=0.6.0",
+    "@genrojs/builders": "*",
     "acorn": "^8.19.0",
     "esbuild": "0.28.2",
     "mime-types": "^3.0.2"
   },
   "peerDependencies": {
-    "@gramlot/gramlot": ">=0.5.0 <0.6.0",
-    "@gramlot/gramlot-examples": ">=0.3.26"
+    "@gramlot/gramlot": "^0.6.0",
+    "@gramlot/gramlot-examples": "*"
   },
   "peerDependenciesMeta": {
     "@gramlot/gramlot-examples": {
@@ -62,8 +64,8 @@
     "node": ">=22"
   },
   "devDependencies": {
-    "@genrojs/tytx": ">=0.16.3",
-    "@gramlot/gramlot-examples": ">=0.3.26",
+    "@genrojs/tytx": "*",
+    "@gramlot/gramlot-examples": "*",
     "jsdom": "27.0.1"
   }
 }

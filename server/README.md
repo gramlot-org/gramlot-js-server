@@ -15,13 +15,8 @@ import {startServer} from '@gramlot/gramlot-js-server/node';   // Bun: '@gramlot
 const app = await startServer({pages: '/path/to/pages', port: 8080});
 ```
 
-The command `gramlot` serves the gallery of `@gramlot/gramlot-examples`
-(an optional peer dependency):
-
-```sh
-npm install @gramlot/gramlot-examples
-npx gramlot node gallery      # or: npx gramlot bun gallery
-```
+The gallery of `@gramlot/gramlot-examples` (an optional peer dependency) starts
+from the gramlot-examples repository.
 
 A new project: `npm create @gramlot site my-site`. Quick start, guides and
 compatibility: the [repository README](https://github.com/gramlot-org/gramlot-js-server#readme)

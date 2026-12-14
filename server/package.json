@@ -1,6 +1,6 @@
 {
   "name": "@gramlot/gramlot-js-server",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Node.js and Bun host adapter for Gramlot JavaScript pages",
   "license": "Apache-2.0",
   "repository": {
@@ -10,19 +10,16 @@
   },
   "homepage": "https://gramlot-js-server.readthedocs.io/",
   "type": "module",
-  "bin": {
-    "gramlot": "./src/cli.mjs"
-  },
   "scripts": {
-    "test": "node --test test/server.test.mjs test/quickstart.test.mjs test/gallery.test.mjs test/collection-resources.test.mjs test/visual-editor.test.mjs",
-    "test:coverage": "mkdir -p coverage && node --test --experimental-test-coverage --test-coverage-include='src/**' --test-reporter=lcov --test-reporter-destination=coverage/lcov.info --test-reporter=spec --test-reporter-destination=stdout test/server.test.mjs test/quickstart.test.mjs test/gallery.test.mjs test/collection-resources.test.mjs test/visual-editor.test.mjs"
+    "test": "node --test test/server.test.mjs test/quickstart.test.mjs test/gallery.test.mjs test/collection-resources.test.mjs test/visual-editor.test.mjs test/storage.test.mjs test/site.test.mjs",
+    "test:coverage": "mkdir -p coverage && node --test --experimental-test-coverage --test-coverage-include='src/**' --test-reporter=lcov --test-reporter-destination=coverage/lcov.info --test-reporter=spec --test-reporter-destination=stdout test/server.test.mjs test/quickstart.test.mjs test/gallery.test.mjs test/collection-resources.test.mjs test/visual-editor.test.mjs test/storage.test.mjs test/site.test.mjs"
   },
   "engines": {
     "node": ">=22"
   },
   "peerDependencies": {
-    "@gramlot/gramlot": ">=0.5.0 <0.6.0",
-    "@gramlot/gramlot-examples": ">=0.3.26"
+    "@gramlot/gramlot": "^0.6.0",
+    "@gramlot/gramlot-examples": "*"
   },
   "peerDependenciesMeta": {
     "@gramlot/gramlot-examples": {
@@ -30,12 +27,15 @@
     }
   },
   "devDependencies": {
-    "@genrojs/tytx": ">=0.16.3",
-    "@gramlot/gramlot-examples": ">=0.3.26"
+    "@genrojs/bag": "*",
+    "@genrojs/tytx": "*",
+    "@gramlot/gramlot-examples": "*"
   },
   "exports": {
     "./node": "./src/node.mjs",
-    "./bun": "./src/bun.mjs"
+    "./bun": "./src/bun.mjs",
+    "./storage": "./src/storage.mjs",
+    "./visual-editor": "./src/visual-editor.mjs"
   },
   "files": [
     "src",

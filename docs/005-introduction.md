@@ -25,9 +25,8 @@ gramlot-js-server serves JavaScript Gramlot pages from Node.js 22 or Bun. It
 connects a folder of trusted Page modules to the core's `GramlotFileServer` and exposes
 the pages over HTTP. `startServer` from `@gramlot/gramlot-js-server/node` runs on
 `node:http`; the same function from `@gramlot/gramlot-js-server/bun` runs on `Bun.serve`.
-The package also installs the command `gramlot`: `gramlot node gallery` and
-`gramlot bun gallery` serve the gallery of `@gramlot/gramlot-examples`
-([Reference](030-reference.md)).
+The package installs no command. The gallery of `@gramlot/gramlot-examples` starts
+from the gramlot-examples repository.
 
 The adapter owns the HTTP side: routing, payload parsing, the response
 and error mapping, the owner of each request, the mount prefix and the Content
@@ -57,27 +56,29 @@ Block ID: **GN-105-010**.
    `Page.css` URLs, the page stylesheet and, when the page has named logic, the page
    logic module), the URLs `rpcUrl` and `closeUrl`, the `capabilities` of the server
    (none: `[]`) and the `nameSyntax` of method names.
-   The page logic module is the page module itself when it exports `Logic`, else
-   `<name>_aux.js`.
+   The page logic module is the automatic JavaScript file of the page, which
+   `Page.js_auto_requires` names: by default `<name>_aux.js`, which exports `Logic`.
+   The browser does not import the page module.
    When a Content Security Policy is configured, the header carries the nonce. The
    response sets the owner cookie `gramlot_owner`, unless the application gives
    `ownerForRequest`.
 3. **Runtime.** The script imports the Gramlot runtime from `/assets/gramlot.js`,
    served by the adapter from the installed core. An import map of the bootstrap
-   resolves `@gramlot/gramlot/page`, imported by the page module, to the same
+   resolves `@gramlot/gramlot/page`, imported by the logic module, to the same
    runtime.
 4. **Main.** The runtime posts the request envelope
    `{id, pageId, contentType: 'source', name: 'main', params: {}}` to `/gramlot/rpc`.
    The adapter passes it to `GramlotServer.call`, which creates the Page instance,
-   runs `main(root)` and answers with the response envelope `{id, contentType, value}`:
-   `value` is the Source as TYTX JSON.
+   runs `main(root)` and answers with one JSONL document
+   ([answer](https://gramlot.readthedocs.io/en/latest/docs/public/101-server-protocol.html#gc-101-020)): line 1 is the envelope `{"__envelope": {id, contentType, __blocks}}`,
+   then the Source as one Bag block. The adapter sends it as `application/jsonl`.
 5. **Source to browser.** The runtime renders the DOM from the Source, installs the
    Data declarations and starts the bindings. Typing in a bound field writes the
    Data; formulas and controllers react; the DOM follows.
 6. **Other calls.** Every other call is an envelope on the same `/gramlot/rpc`:
    `contentType: 'source'` builds a Source branch, `contentType: 'data'` runs an
    endpoint (`Page.registerEndpoint`, called by `dataRpc`). A failure is an outcome
-   inside the response envelope (`page_expired`, `not_found`, `not_authenticated`,
+   inside the answer envelope (`page_expired`, `not_found`, `not_authenticated`,
    `not_authorized`, `application_error`), always with status 200. Declare Source
    fragments with `Page.registerSource` and mount them with `remote`; `dataRemote`
    loads endpoint values on demand. See

@@ -4,21 +4,16 @@ import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {buildDirectory} from '../src/build-directory.js';
-const [playwrightEntry, galleryEntry] = process.argv.slice(2);
-if (!playwrightEntry || !galleryEntry) throw new Error('Expected Playwright and examples gallery modules');
+const [playwrightEntry] = process.argv.slice(2);
+if (!playwrightEntry) throw new Error('Expected Playwright module');
 const {chromium} = await import(pathToFileURL(resolve(playwrightEntry)));
-const {buildGallery} = await import(pathToFileURL(resolve(galleryEntry)));
-const gallery = buildGallery();
-const collection = gallery.collections.find(item => item.name === 'uploads');
-if (!collection) throw new Error('Upload collection missing from examples gallery');
 const folder = await mkdtemp(join(tmpdir(), 'gramlot-worker-upload-ui-'));
 let browser;
 try {
     const site = join(folder, 'site');
-    await buildDirectory({pages:{index:resolve('serverless/tests/fixtures/upload/ui.js')}, output:site,
-        collections:[collection], assets:[{source:gallery.assets[collection.module].file, target:collection.module.slice(1)}]});
+    await buildDirectory({pages:{index:resolve('serverless/tests/fixtures/upload/ui.js')}, output:site});
     browser = await chromium.launch({headless:true});
-    const page = await browser.newPage();
+    const page = await browser.newPage({offline:true});
     const errors = [];
     page.on('pageerror', error => { errors.push(error.message); console.log('PAGE ERROR', error.message); });
     page.on('console', message => { if (message.type() === 'error') console.log('CONSOLE', message.text()); });

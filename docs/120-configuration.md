@@ -23,8 +23,8 @@ Block ID: **GS-120-005**.
 
 It returns `{output, bytes, sha256}`: the absolute path, the size and the SHA-256
 of the file. The document title is the page file name until the page starts, then
-`Page.title`. `build` imports the page module to read `Page.css` and the `Logic`
-export, and writes the stylesheets into the file
+`Page.title`. `build` imports the page module to read `Page.css` and
+`Page.js_auto_requires`, and writes the stylesheets into the file
 ([Writing pages for this host](115-writing-pages.md)).
 
 The command (`serverless/src/cli.js`) has three forms:
@@ -79,7 +79,7 @@ Block ID: **GS-120-015**.
 
 ```text
 default-src 'none'; script-src 'sha256-<hash of the runtime script>' 'unsafe-eval' blob:;
-worker-src blob:; style-src 'unsafe-inline'; img-src data: blob:;
+worker-src blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:;
 connect-src *; base-uri 'none'; form-action 'none'
 ```
 
@@ -93,8 +93,10 @@ connect-src *; base-uri 'none'; form-action 'none'
   runs only the inline code received with the Source; code written later in the
   page is refused ([Troubleshooting](140-troubleshooting.md)).
 - Styles: `<style>` elements and `style` attributes (`'unsafe-inline'` for
-  styles only); the build writes `Page.css` and `<name>.css` as `<style>`.
+  styles only); the build writes the theme, the CSS of the collections of the page,
+  `Page.css` and `<name>.css` as `<style>`, in this order.
   Images: `data:` and `blob:` URLs only.
+- Fonts must be embedded as `data:` URLs. The browser can load them offline.
 - Connections are open (`connect-src *`): `fetch`, `XMLHttpRequest` and WebSocket
   work from the document, until a page can declare its own policy.
 
@@ -139,10 +141,10 @@ Worker entry itself, so these options are relevant to custom Worker bundles only
 | --- | --- | --- | --- |
 | `logic` | string or `null` | `null` | URL that names the page logic module, returned in the `open` resources with group `null`. |
 | `stylesheet` | string or `null` | `null` | URL of the page stylesheet, returned after `Page.css`. |
-| `inlineCss` | boolean | `false` | The document holds the stylesheets, the theme included: no CSS URL is returned. The single file sets it. |
+| `inlineCss` | boolean | `false` | The document holds the stylesheets, the theme and the CSS of the collections included: no CSS URL is returned. The single file sets it. |
 | `pageTtl` | number (seconds) | `1800` | Core `GramlotServer` option: the registered page expires after it. |
 | `maxPages` | integer | `1000` | Core `GramlotServer` option: registry capacity. |
-| `cssTheme` | string or `false` | `'gramlot-base'` | Core `GramlotServer` option: the base theme returned as a CSS URL when `inlineCss` is false; the exporter itself inlines or copies the theme of each page. |
+| `cssTheme` | string or `false` | `'gramlot-base'` | Core `GramlotServer` option: the base theme returned as a CSS URL when `inlineCss` is false; the exporter itself inlines or copies the theme and the CSS of the collections of each page. |
 | `collections` | array | `[]` | Core `GramlotServer` option: application component collections (section 090). |
 
 The remaining core `GramlotServer` options describe server URLs and have no effect in a
@@ -195,3 +197,10 @@ in the import map, where `loadLibrary` imports it on first use. The directory ex
 embeds them as well, in `assets/collections.js`, because a page opened from `file://`
 cannot import a module file. The single-file import map uses a generated CSP nonce while
 the runtime script remains hash-authorized. No `unsafe-inline` script policy is added.
+
+The directory export also writes `assets/icon-assets.js`. Each page loads it after
+`assets/standalone.js` and before its Worker script. It gives every hosted icon of the
+core (`themes/gramlot-index/phosphor`) and its weights `regular`, `thin`, `light` and
+`bold` to `setHostedIconAssets` as `data:` URLs. A page opened from `file://` cannot use
+a drawing file under the theme root as a CSS mask image. The single file sets no theme
+root, so its icons come from the runtime and it needs no such script.

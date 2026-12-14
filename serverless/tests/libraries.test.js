@@ -71,8 +71,10 @@ test('a page with a uPlot chart exports in both profiles; each library is a blob
     vm.runInContext(await readFile(join(output, 'assets/collections.js'), 'utf8'), bootstrap);
     vm.runInContext(worker, bootstrap);
     await new Promise(resolve => setTimeout(resolve, 0));
+    const inspectorImports = new GramlotServer().collections
+        .filter(item => ['layout', 'tree'].includes(item.name)).map(item => item.module);
     for (const [url, blob] of Object.entries(bootstrap.mounted)) {
-        assert.equal(revoked.has(blob), Object.values(libraries).includes(url) ? false : true, url);
+        assert.equal(revoked.has(blob), !['@gramlot/gramlot/tools/inspector', ...inspectorImports, ...Object.values(libraries)].includes(url), url);
     }
     const uplot = await importLibrary(modules[libraries.uplot]);
     assert.equal(typeof uplot.default, 'function');

@@ -25,7 +25,7 @@ try {
  await page.waitForFunction(async pageId => (await (await fetch('/gramlot/rpc', {
   method:'POST',headers:{'content-type':'application/json'},
   body:JSON.stringify({id:'check',pageId,contentType:'source',name:'main',params:{}})
- })).json()).error?.code==='page_expired', await page.evaluate(()=>window.gramlot.pageId));
+ })).json()).__envelope.error?.code==='page_expired', await page.evaluate(()=>window.gramlot.pageId));
  await page.goto(url);await page.waitForFunction(()=>window.gramlot?.state==='started');
  const pageId=await page.evaluate(()=>window.gramlot.pageId);
  const cookie=(await page.context().cookies()).map(({name,value})=>`${name}=${value}`).join('; ');
@@ -36,26 +36,29 @@ try {
    method:'POST',headers:{'content-type':'application/json',cookie},
    body:JSON.stringify({id:'check',pageId,contentType:'source',name:'main',params:{}})
   });
-  if((await response.json()).error?.code==='page_expired'){closed=true;break;}
+  // An error answer is one envelope line (GC-230 §020).
+  if((await response.json()).__envelope.error?.code==='page_expired'){closed=true;break;}
   await new Promise(resolve=>setTimeout(resolve,50));
  }
  assert.equal(closed,true,'pagehide beacon closes the server page');
  assert.deepEqual(errors,[]);
  // Mount prefix /app served by the adapter; the page module's Logic; the application CSP in both profiles.
- const open=async (address,terminal='started')=>{const response=await page.goto(address);await page.waitForFunction(terminal=>window.gramlot?.state===terminal,terminal);return response;};
+ const open=async address=>{const response=await page.goto(address);await page.waitForFunction(()=>window.gramlot?.state==='started');return response;};
  for(const base of [strict,permissive]){
   const response=await open(base+'/avvio');
   assert.match(response.headers()['content-security-policy'],/script-src 'nonce-[\w-]+'/);
   assert.deepEqual(await page.evaluate(()=>({state:window.gramlot.state,pronto:document.getElementById('pronto').textContent,
-   sentinel:globalThis.gramlotSentinel,logic:performance.getEntriesByType('resource').some(e=>new URL(e.name).pathname==='/app/avvio.js')})),
+   sentinel:globalThis.gramlotSentinel,logic:performance.getEntriesByType('resource').some(e=>new URL(e.name).pathname==='/app/avvio_aux.js')})),
    {state:'started',pronto:'ok: init',sentinel:1,logic:true});
  }
  assert.deepEqual(errors,[]);
  await open(permissive+'/inline');
  assert.deepEqual(await page.evaluate(()=>[window.gramlot.state,document.getElementById('inline').textContent]),['started','42']);
  assert.deepEqual(errors,[]);
- await open(strict+'/inline','disposed');
- assert.deepEqual(await page.evaluate(()=>({state:window.gramlot.state,records:window.gramlot.src.renderer.records.size,children:document.getElementById('gramlot-root').childElementCount})),{state:'disposed',records:0,children:0});
+ // A failed bootstrap disposes the application and removes the global before rejecting.
+ await Promise.all([page.waitForEvent('pageerror'),page.goto(strict+'/inline')]);
+ assert.deepEqual(await page.evaluate(()=>({released:!('gramlot' in window),
+   children:document.getElementById('gramlot-root').childElementCount})),{released:true,children:0});
  assert.equal(errors.length,1);
  assert.match(errors[0],/div '.*' node value: inline code blocked by the Content Security Policy/);console.log('PASS installed host, mount prefix and strict/permissive CSP '+runtime);
 }finally{await browser?.close();child.kill();await new Promise(r=>child.exitCode!==null?r():child.once('exit',r));}

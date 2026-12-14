@@ -20,7 +20,7 @@ Document ID: **GN-010**. Adapter between the core `GramlotServer` and HTTP, publ
 Block ID: **GN-010-005**.
 
 `@gramlot/gramlot-js-server` exports `/node` (Node) and `/bun` (Bun), declared in
-`server/package.json`. Each exports `startServer({pages, hostname, port, …})`.
+`server/package.json`. Each exports `startServer({pages, hostname, port, …})` and `startSite(applications, {hostname, port})`. `src/application.mjs` has `Application` and `Site`; `src/storage.mjs` has `Storage`.
 `pages` is the installed application's trusted JS pages directory; `port: 0` selects
 an available port. The result exposes `url`, `gramlotServer`, `server` and asynchronous
 `close()`, which clears the page registrations and closes sockets.
@@ -116,9 +116,9 @@ to receive changes. Installed environments and exports do not refresh themselves
 Generated assets are outputs, not another source. First-party dependencies remain
 unpinned; published 0.1.x and 0.2.0 releases are immutable.
 
-Gallery commands of this repository: `gramlot node gallery`, `gramlot bun gallery`,
-`gramlot-serverless gallery` ([GN-130 section 025](../030-reference.md),
-[GS-130 section 030](../130-reference.md)).
+Gallery command of this repository: `gramlot-serverless gallery`
+([GS-130 section 030](../130-reference.md)). The gallery on Node.js or Bun starts
+from the gramlot-examples repository.
 
 See the [Gramlot guide](https://github.com/gramlot-org/gramlot/blob/main/docs/public/025-try.md#gc-025-020) for the authoritative shared policy. Public documentation follows `main`; unpublished development changes are not yet part of that public reference.
 

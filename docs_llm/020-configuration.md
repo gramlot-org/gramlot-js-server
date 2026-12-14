@@ -21,6 +21,8 @@ Block ID: **GN-120-005**.
 | `contentSecurityPolicy` | string/null | `null` | Header on HTML pages via `server.contentSecurityPolicy(policy, nonce)`: `{nonce}` replaced, library origins added |
 | `ownerForRequest` | `async (request) => owner` | `null`: cookie `gramlot_owner` | Identity compared on rpc/close; replaces the cookie |
 | `onError` | function | `console.error` | Unexpected errors; response 500 |
+| `appClass` | class | `Application` | Subclass of `Application`; takes its own options (030 §035) |
+| `code` | string | `null` | Name of the application; a site sets it |
 | `runtimeUrl`, `rpcUrl`, `closeUrl` | string | `/assets/gramlot.js`, `/gramlot/rpc`, `/gramlot/close` | `GramlotServer` URLs |
 | `rootId` | string | `'gramlot-root'` | Root element id |
 | `pageTtl` | number | `1800` | Seconds a page stays registered without a call (opening and each call start the period again) |
@@ -164,9 +166,8 @@ core runtime, optional asset and prepared collections together.
 
 Block ID: **GN-120-045**.
 
-The gallery option `editorJavaScript` (CLI `--editor-javascript`) supplies one JS
-page to the Visual Editor. It is read-only unless `remoteEdit` (`--remote-edit`)
-is explicitly enabled. The adapter's VisualEditorDocuments service accepts a
+The `startGallery` option `editorJavaScript` supplies one JS page to the Visual
+Editor. The page is read-only unless the option `remoteEdit` is `true`. The adapter's VisualEditorDocuments service accepts a
 host-owned key/file map, not arbitrary browser paths.
 
 Save validates UTF-8, size, syntax and revision and atomically replaces the file;

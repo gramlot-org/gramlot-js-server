@@ -6,7 +6,7 @@ Follow ../gramlot/AGENTS.md and its constitution for framework matters.
 The repository is an npm workspace with three packages:
 
 - `server/`, `@gramlot/gramlot-js-server`: the Node.js and Bun host adapter and
-  the command `gramlot <runtime> gallery`;
+  the function `startGallery` of `src/gallery.mjs`;
 - `serverless/`, `@gramlot/gramlot-serverless`: the standalone Browser/Worker
   exporter and the command `gramlot-serverless build|gallery`;
 - `create/`, `@gramlot/create`: `npm create @gramlot page|site <folder>`.
@@ -53,12 +53,11 @@ The repository is an npm workspace with three packages:
 - The README quick start is the page in `server/test/fixtures/quickstart/`,
   executed by `server/test/quickstart.test.mjs`; change both together.
 - The gallery (`src/gallery.mjs`) stages pages as GE-010 §025 of gramlot-examples
-  describes; `@gramlot/gramlot-examples` is an optional peer dependency. The
-  family of each runtime is in `gallery/<runtime>/`.
+  describes; `@gramlot/gramlot-examples` is an optional peer dependency.
+  `src/gallery.mjs` is not in the package `exports`.
 - Before a commit: `npm test -w server` and, from `server/`,
   `bun test test/server.test.mjs test/quickstart.test.mjs test/gallery.test.mjs`;
-  for behavior changes also the browser harnesses `server/test/browser.mjs` and
-  `server/test/verify_gallery_browser.mjs`.
+  for behavior changes also the browser harness `server/test/browser.mjs`.
 
 ## serverless/
 
@@ -73,13 +72,15 @@ The repository is an npm workspace with three packages:
 - Offline builds reject `dataRpc` and server resolvers. Only `application_data`
   crosses the JSON boundary through a typed Bag codec.
 - The single-file profile writes its CSP as `<meta>` (script hash, `blob:`,
-  `'unsafe-eval'`, `connect-src *`, styles inline only, no `'unsafe-inline'` for
+  `'unsafe-eval'`, `connect-src *`, `font-src data:`, styles inline only, no `'unsafe-inline'` for
   scripts); the directory profile writes no CSP.
-- The page logic is the `Logic` export of the page module, else `<name>_aux.js`;
-  both are an error, neither means a page without logic methods. It is bundled for the window and takes
+- The page logic is the `Logic` export of the automatic JavaScript file of the page.
+  `Page.js_auto_requires` names it: `<name>_aux.js` beside `<name>.js` for `Page`. A `Logic`
+  export of the page file is not the page logic. A page with no such file has no logic
+  methods. The logic is bundled for the window and takes
   `@gramlot/gramlot/page` from the window runtime (`GramlotStandalone`). A `*_aux`
   file is never a page. The build imports the page module (as `GramlotFileServer`) to read
-  `Page.css` and `Logic`; `main` runs only in the Worker.
+  `Page.css` and `Page.js_auto_requires`; `main` runs only in the Worker.
 - The README quick start is `serverless/examples/quickstart/`, run by
   `serverless/tests/quickstart.test.js` and
   `serverless/scripts/verify_quickstart_browser.mjs`: change them together.

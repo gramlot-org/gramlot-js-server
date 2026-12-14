@@ -15,14 +15,18 @@ application state in the browser. [The Gramlot family](https://gramlot.readthedo
 explains the core concepts (Page, Source, Data, logic, server) and lists the repositories.
 
 `@gramlot/gramlot-serverless` takes JavaScript Gramlot pages and produces something
-that opens without a server. One command, `gramlot-serverless build`, does both:
+that opens without a server. One command, `gramlot-serverless build`, writes three forms:
 
 - **one HTML file** from one page (`build page.js -o page.html`): the page, its
   stylesheets, the Gramlot runtime and a Web Worker in a single file, under the
   Content Security Policy of the file;
 - **one static directory** from a folder of pages (`build pages -o dist`): one
   folder per page, one shared runtime, the stylesheets and the other files of the
-  folder, opened from `index.html`.
+  folder, opened from `index.html`;
+- **one `.grmltx` package** from one page (`build page.js -o page.grmltx`): the
+  Source and Data of the page and its resources in one JSONL file, opened offline in
+  the reader that `gramlot-serverless reader` writes
+  ([GS-130-045](130-reference.md)).
 
 `gramlot-serverless gallery <folder>` writes the gallery of
 `@gramlot/gramlot-examples` the same way. `npm create @gramlot page|site` writes a
@@ -41,7 +45,7 @@ pages in Python to [gramlot-py-server](https://github.com/gramlot-org/gramlot-py
 Block ID: **GS-105-010**.
 
 At build time the exporter imports the page module, as the core `GramlotFileServer` does,
-to read `Page.css` and its `Logic` export; `main` does not run. It bundles the
+to read `Page.css` and `Page.js_auto_requires`; `main` does not run. It bundles the
 page for the Worker and the page logic for the window. At run time, in the
 browser:
 
@@ -61,7 +65,8 @@ browser:
    asynchronously. Over HTTP it reads synchronously.
 4. The start sends the request envelope of `main` to the Worker, the same envelope a
    server receives on `/gramlot/rpc`. The Worker passes it to `GramlotServer.call`,
-   which runs `Page.main` and answers with the response envelope holding the Source.
+   which runs `Page.main` and answers with the JSONL answer: the envelope line, then the
+   Source as one Bag block.
    The window renders the DOM and binds the Data.
 5. Every other call is an envelope as well: `contentType: 'source'` builds a Source
    branch, `contentType: 'data'` runs an endpoint (`Page.registerEndpoint`), by
@@ -71,8 +76,10 @@ and [Remote content and lazy Data](https://github.com/gramlot-org/gramlot/blob/m
 6. `window.gramlot.dispose()` terminates the Worker; a dedicated Worker also
    ends with its document. Nothing is sent anywhere.
 
-The page logic is the `Logic` export of the page module, else the module
-`<page>_aux.js` beside it; a page with neither has no logic methods. It runs in
+The page logic is in the automatic JavaScript file of the page, which
+`Page.js_auto_requires` names: by default the module `<page>_aux.js` beside the
+page file, which exports `Logic`. A `Logic` export of the page module is not the
+page logic. A page with no `<page>_aux.js` has no logic methods. The logic runs in
 the window only, and imports
 `@gramlot/gramlot/page` from the core of the window: one core instance in the
 window. Inline code of the Source runs in the window as well

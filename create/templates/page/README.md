@@ -1,7 +1,8 @@
 # {{name}}
 
-One Gramlot page: `pages/index.js` exports `Page`, which builds the page, and `Logic`,
-the methods the page calls in the browser. `index.css` is its stylesheet.
+One Gramlot page: `pages/index.js` exports `Page`, which builds the page.
+`pages/index_aux.js` exports `Logic`, the methods the page calls in the browser.
+`index.css` is its stylesheet.
 
 ```sh
 npm install

@@ -59,9 +59,10 @@ Block ID: **GN-140-025**.
 - `requires need a GramlotServer with a resource system`: drop `js_requires`/`css_requires`.
 - 413: from the proxy in front, the adapter sets no limit; raise the proxy limit.
 - A changed page not visible: restart the server.
-- `Two logic modules for one page`: `Logic` in the module and in `_aux.js`; keep one.
-- `named logic '…' not found`: the page logic has no such method (no `Logic`, misspelt
-  export `logic`, or another method name).
-- Browser cannot resolve an import of the page module: a server-only import; move
-  it out or use `_aux.js`.
+- The page file exports `Logic` but there is no `foo_aux.js`: the page has no logic;
+  move `Logic` to `foo_aux.js`.
+- `named logic '…' not found`: the page logic has no such method (no `foo_aux.js`,
+  misspelt export `logic`, or another method name).
+- Browser cannot resolve an import of the logic module: a server-only import in
+  `_aux.js`; move it to the page module, which the browser does not import.
 - `The gallery needs @gramlot/gramlot-examples`: install it.

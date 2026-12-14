@@ -43,8 +43,9 @@ Block ID: **GN-125-015**.
 
 - Pages folder = trusted code run by the server process.
 - Never served: READMEs, other extensions, symlinks and `..` leaving the folder.
-- Page modules and stylesheets are public: no keys, queries or data access in the
-  pages folder.
+- Page modules and stylesheets are public (the adapter answers a GET of every `.js`
+  and `.css` below the folder; the browser imports only `foo_aux.js`): no keys,
+  queries or data access in the pages folder.
 - CSP: strict with named logic only; permissive with inline code.
 - Identity: each browser owns its pages by the cookie `gramlot_owner`; `ownerForRequest` derives the owner from the session.
 - No body size limit in the adapter: set it in the proxy (nginx `client_max_body_size`, 413);

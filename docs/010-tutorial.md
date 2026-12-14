@@ -38,7 +38,8 @@ hello/
   package.json
   serve.mjs
   pages/
-    index.js        the page served at /, with its Logic
+    index.js        the page served at /
+    index_aux.js    its Logic, the logic module of the page
     index.css       its stylesheet
   node_modules/
     @gramlot/gramlot
@@ -51,7 +52,7 @@ hello/
 
 Block ID: **GN-110-010**.
 
-`pages/index.js` exports a class `Page` and a class `Logic`. `main(root)` builds
+`pages/index.js` exports a class `Page`; `pages/index_aux.js` exports a class `Logic`. `main(root)` builds
 the interface by calling element methods on `root`. Attributes go in one object,
 after the text.
 
@@ -70,7 +71,11 @@ export class Page extends BasePage {
         pane.dataSetter({destination_path: '.name', value: 'Ada'});
     }
 }
+```
 
+`pages/index_aux.js`:
+
+```js
 export class Logic {
     greeting(kwargs) { return 'Hello, ' + kwargs.name; }
 }
@@ -98,13 +103,15 @@ The methods of `Logic` are the named logic of the page; `func: 'greeting'` names
 the method `greeting`. A formula method receives the resolved parameters and
 returns the value. `main` runs on the server; `Logic` runs in the browser.
 
-The browser imports the page module for its `Logic`, so the module is public and
-every import of it resolves in the browser: `@gramlot/gramlot/page` resolves to the
-runtime through the import map of the bootstrap. Server-only code belongs in
-modules the page module does not import. A separate `index_aux.js` exporting
-`Logic` is also admitted, for a page with server-only imports; a page module
-that exports `Logic` and an `index_aux.js` beside it are an error. `Logic` is
-optional: a page without named logic needs no class.
+`Logic` is in `index_aux.js`, the automatic JavaScript file of the page.
+`Page.js_auto_requires` names it; the default `'{page}_aux'` gives `index_aux.js`.
+The browser imports this logic module, not the page module. Every import of the
+logic module resolves in the browser: `@gramlot/gramlot/page` resolves to the
+runtime through the import map of the bootstrap. The page module runs on the
+server; a `Logic` export in it is not the page logic. The adapter answers a GET of
+every `.js` file below the pages folder, so the page module is public too: keep
+secrets out of it. `Logic` is optional: a page without named logic needs no
+`index_aux.js`.
 
 <a id="gn-110-020"></a>
 
@@ -153,7 +160,7 @@ curl -s http://127.0.0.1:8080/
 ```
 
 ```text
-"resources":{"css":["/index.css"],"js":[{"url":"/index.js","group":null}]}
+"resources":{"css":["/index.css"],"js":[{"url":"/index_aux.js","group":null}]}
 ```
 
 <a id="gn-110-030"></a>
@@ -193,11 +200,10 @@ Stop the gallery. In the consumer project containing the `package.json` and
 npm install --package-lock=false --save-prefix='>=' @gramlot/gramlot@latest @gramlot/gramlot-examples@latest @gramlot/gramlot-js-server@latest
 npm ls @gramlot/gramlot @gramlot/gramlot-examples @gramlot/gramlot-js-server --all
 node --input-type=module -e "console.log(import.meta.resolve('@gramlot/gramlot/page')); console.log(import.meta.resolve('@gramlot/gramlot-examples'));"
-npx gramlot node gallery --port 8080
 ```
 
-Use `bun` instead of `node` for the Bun host and retain your previous port/mount
-options. `npm ls` should report no invalid dependencies. `deduped` is normal;
+Then start the gallery again from the gramlot-examples repository, with the same
+options as before. `npm ls` should report no invalid dependencies. `deduped` is normal;
 local links pointing at different core copies need the checkout procedure below.
 
 For a **serverless gallery**, use this package set in its build project:
@@ -218,7 +224,7 @@ requirements without upper bounds. `--package-lock=false` ignores an existing
 package lock for this installation and does not write one; do not later replay a
 stale lock with `npm ci`. Review any application lock/constraint policy that would
 freeze first-party packages. See [npm install](https://docs.npmjs.com/cli/v11/commands/npm-install/).
-A plain `npm install` or rerunning `npx gramlot` is not proof of an update.
+A plain `npm install` is not proof of an update.
 
 Published packages already contain their browser bundles. **Do not run a source
 build in a registry consumer.** If you use local links or repository checkouts,
@@ -234,10 +240,11 @@ same physical core package. Then run the
 Block ID: **GN-110-040**.
 
 Hosted Python and Node galleries can display a footer link to a serverless ZIP.
-Pass `--serverless-download /downloads/gramlot-gallery-serverless.zip` to
-`gramlot uvicorn gallery` or `gramlot node gallery`. The deployment serves that
-static file; the gallery does not generate an archive per request. Omit the option
-when no archive is available. Custom gallery subclasses use
+In Python, pass `serverless_download_url='/downloads/gramlot-gallery-serverless.zip'`
+to `stage` of gramlot-py-server. On Node.js or Bun, pass the option
+`serverlessDownloadUrl: '/downloads/gramlot-gallery-serverless.zip'` to `startGallery`.
+The deployment serves that static file; the gallery does not generate an archive
+per request. Omit the option when no archive is available. Custom gallery subclasses use
 `serverless_download_url` (Python) or `serverlessDownloadUrl` (JavaScript).
 
 Build the archive with `gramlot-serverless gallery OUTPUT`, include the complete

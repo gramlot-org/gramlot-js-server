@@ -8,11 +8,11 @@ import {createRequire} from 'node:module';
 import {join, dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {buildDirectory, folderPages} from '../src/build-directory.js';
-import {collectionBuildId} from '@gramlot/gramlot';
+import {HOSTED_ICON_WEIGHTS, collectionBuildId} from '@gramlot/gramlot';
 import {GramlotServer} from '@gramlot/gramlot/server';
 const standard = new GramlotServer().collections;
-// The library modules of the standard collections follow the collection modules of a route.
-const libraries = Object.values(new GramlotServer().libraryModules(standard));
+// The inspector and libraries load on demand after the route has started.
+const lazyModules = ['@gramlot/gramlot/tools/inspector', ...Object.values(new GramlotServer().libraryModules(standard))];
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 
@@ -62,6 +62,30 @@ test('exports two static routes, one runtime, Worker bundles, and only listed as
     assert.equal(await readFile(join(output, 'themes/gramlot-base/theme.css'), 'utf8'), await readFile(base, 'utf8'));
 });
 
+test('every hosted icon and its weights reach setHostedIconAssets as data: URLs before the page mounts', async t => {
+    const {page, output} = await fixture(t);
+    await buildDirectory({pages: {index: page}, output});
+    const html = await readFile(join(output, 'index.html'), 'utf8');
+    const order = ['assets/standalone.js', 'assets/icon-assets.js', 'assets/workers/index.js'].map(file => html.indexOf(`src="./${file}"`));
+    assert.ok(order.every(index => index > 0) && order[0] < order[1] && order[1] < order[2], order.join());
+    const script = await readFile(join(output, 'assets/icon-assets.js'), 'utf8');
+    const given = [];
+    vm.runInNewContext(script, {document: 'the document', GramlotStandalone: {setHostedIconAssets: (...args) => given.push(args)}});
+    assert.equal(given.length, 1);
+    const [document, assets] = given[0];
+    assert.equal(document, 'the document');
+    const folder = dirname(createRequire(import.meta.url).resolve('@gramlot/gramlot/themes/gramlot-index/phosphor/names.json'));
+    const names = Object.keys(JSON.parse(await readFile(join(folder, 'names.json'), 'utf8')));
+    assert.deepEqual(Object.keys(assets), names);
+    for (const name of names) {
+        assert.deepEqual(Object.keys(assets[name]), HOSTED_ICON_WEIGHTS, name);
+        for (const weight of HOSTED_ICON_WEIGHTS) {
+            const file = weight === 'regular' ? join(folder, `${name}.svg`) : join(folder, 'weights', `${name}-${weight}.svg`);
+            assert.equal(assets[name][weight], 'data:image/svg+xml;base64,' + (await readFile(file)).toString('base64'), `${name} ${weight}`);
+        }
+    }
+});
+
 test('the theme of each page reaches the directory: the base theme, a css_theme, none; an asset keeps its path', async t => {
     const {folder, output} = await fixture(t);
     const themed = async (name, body) => {
@@ -71,9 +95,9 @@ export class Page extends BasePage { ${body} main(root) { root.h1('${name}'); } 
         return file;
     };
     const resolve = name => createRequire(import.meta.url).resolve(`@gramlot/gramlot/themes/${name}/theme.css`);
-    const pages = {index: await themed('index', "static css_theme = 'gramlot-compact';"), bare: await themed('bare', 'static css_theme = false;')};
+    const pages = {index: await themed('index', "static css_theme = 'mimi';"), bare: await themed('bare', 'static css_theme = false;')};
     await buildDirectory({pages, output});
-    assert.equal(await readFile(join(output, 'themes/gramlot-compact/theme.css'), 'utf8'), await readFile(resolve('gramlot-compact'), 'utf8'));
+    assert.equal(await readFile(join(output, 'themes/mimi/theme.css'), 'utf8'), await readFile(resolve('mimi'), 'utf8'));
     await assert.rejects(stat(join(output, 'themes/gramlot-base')), {code: 'ENOENT'});
     const own = join(folder, 'own.css');
     await writeFile(own, 'body { margin: 1px; }');
@@ -134,11 +158,11 @@ test('a companion beside the page reaches the window bootstrap; a *_aux page is 
         output: join(folder, 'aux')}), /page companion, not a page/);
 });
 
-test('the page module logic, foo.css and a core theme reach the directory', async t => {
+test('the logic of foo_aux.js, foo.css and a core theme reach the directory', async t => {
     const {output} = await fixture(t);
     await buildDirectory({pages: {index: join(root, 'tests/fixtures/page-module/page.js')}, output});
     const bootstrap = await readFile(join(output, 'assets/workers/index.js'), 'utf8');
-    assert.ok(bootstrap.includes('"/page.js":'));
+    assert.ok(bootstrap.includes('"/page_aux.js":'));
     assert.match(bootstrap, /gramlotModuleSentinel/);
     assert.ok(bootstrap.includes('\\"stylesheet\\": \\"/assets/styles/index.css\\"'));
     assert.equal(await readFile(join(output, 'assets/styles/index.css'), 'utf8'), '#pronto { font-weight: 700; }\n');
@@ -187,11 +211,11 @@ test('collection code is shared once across routes and its generated asset is re
     const {folder,page,output}=await fixture(t);
     const packageRoot=join(folder,'example');
     const files=new Map([
-        ['grammar.json',Buffer.from('{}')], ['commands.json',Buffer.from('{}')],
+        ['grammar.jsonl',Buffer.from('{}\n')], ['commands.json',Buffer.from('{}')],
         ['assets/index.js',Buffer.from('')],
         ['assets/collection.js',Buffer.from('export default {sentinel:"sharedCompilerBytes"};')],
     ]);
-    const metadata={name:'example',grammar:'grammar.json',commands:'commands.json',
+    const metadata={name:'example',grammar:'grammar.jsonl',commands:'commands.json',
         module:'assets/index.js',css:[],dependencies:[],files:[...files.keys()]};
     const buildId=await collectionBuildId(metadata,files);
     files.set('assets/index.js',Buffer.from(`export {default} from "./collection.js";\nexport * from "./collection.js";\nexport const buildId = "${buildId}";\n`));
@@ -200,7 +224,7 @@ test('collection code is shared once across routes and its generated asset is re
     const asset=join(packageRoot,'assets/index.js');
     await buildDirectory({pages:{index:page,second:page},output,
         assets:[...files.keys()].map(name=>({source:join(packageRoot,name),target:'components/example/'+name})),
-        collections:[{name:'example',grammar:{},module:'/components/example/assets/index.js',buildId,css:[],dependencies:[]}]});
+        collections:[{name:'example',grammar:{abstracts:{},elements:{}},module:'/components/example/assets/index.js',buildId,css:[],dependencies:[]}]});
     const shared=await readFile(join(output,'assets/collections.js'),'utf8');
     assert.match(shared,/sharedCompilerBytes/);
     let mounted;
@@ -212,7 +236,7 @@ test('collection code is shared once across routes and its generated asset is re
     vm.runInContext(shared,context);
     vm.runInContext(await readFile(join(output,'assets/workers/index.js'),'utf8'),context);
     await new Promise(resolve=>setTimeout(resolve,0));
-    assert.deepEqual(mounted.map(([key]) => key), [...standard.map(item=>item.module), '/components/example/assets/index.js', ...libraries]);
+    assert.deepEqual(mounted.map(([key]) => key), [...standard.map(item=>item.module), '/components/example/assets/index.js', ...lazyModules]);
     const exported = await import('data:text/javascript;base64,' + Buffer.from(mounted.find(([key])=>key==='/components/example/assets/index.js')[1]).toString('base64'));
     assert.deepEqual(exported.default, {sentinel:'sharedCompilerBytes'});
 
@@ -265,11 +289,11 @@ test('directory discovers Page.gramlots and activates only each route dependency
     const assets = [];
     for (const [name, dependencies] of [['foundation', []], ['widget', ['foundation']]]) {
         const files = new Map([
-            ['grammar.json', Buffer.from('{}')], ['commands.json', Buffer.from('{}')],
+            ['grammar.jsonl', Buffer.from('{}\n')], ['commands.json', Buffer.from('{}')],
             ['assets/index.js', Buffer.from('')], ['assets/collection.js', Buffer.from('export default {};')],
             ['assets/theme.css', Buffer.from(`/* ${name} */`)],
         ]);
-        const metadata = {name, grammar:'grammar.json', commands:'commands.json', module:'assets/index.js',
+        const metadata = {name, grammar:'grammar.jsonl', commands:'commands.json', module:'assets/index.js',
             css:['assets/theme.css'], dependencies, files:[...files.keys()]};
         const buildId = await collectionBuildId(metadata, files);
         files.set('assets/index.js', Buffer.from(`export {default} from "./collection.js";\nexport * from "./collection.js";\nexport const buildId = "${buildId}";\n`));
@@ -280,7 +304,7 @@ test('directory discovers Page.gramlots and activates only each route dependency
             await writeFile(source, bytes);
             assets.push({source, target:`${prefix}/${name}`});
         }
-        descriptors.push({name, grammar:{}, module:`/${prefix}/assets/index.js`, buildId,
+        descriptors.push({name, grammar:{abstracts:{},elements:{}}, module:`/${prefix}/assets/index.js`, buildId,
             css:[`/${prefix}/assets/theme.css`], dependencies});
     }
     const selected = join(folder, 'selected.js');
@@ -289,12 +313,13 @@ class Parent extends BasePage { static gramlots = [${JSON.stringify(descriptors[
 export class Page extends Parent { static gramlots = [${JSON.stringify(descriptors[1])}]; }`);
     await buildDirectory({pages:{index:page, selected}, output, assets});
     const plain = await openExport(output, 'index');
-    assert.deepEqual(plain.modules, [...standard.map(item=>item.module), ...libraries]);
+    assert.deepEqual(plain.modules, [...standard.map(item=>item.module), ...lazyModules]);
     assert.deepEqual(Array.from(plain.resources.collections,item=>item.name), standard.map(item=>item.name));
     const rich = await openExport(output, 'selected');
-    assert.deepEqual(rich.modules, [...[...standard, ...descriptors].map(item => item.module), ...libraries]);
+    assert.deepEqual(rich.modules, [...[...standard, ...descriptors].map(item => item.module), ...lazyModules]);
     assert.deepEqual(Array.from(rich.resources.collections, item => item.name), [...standard.map(item=>item.name), 'foundation', 'widget']);
-    assert.deepEqual(Array.from(rich.resources.css), ['/themes/gramlot-base/theme.css', ...descriptors.flatMap(item => item.css)]);
+    assert.deepEqual(Array.from(rich.resources.css), ['/themes/gramlot-base/theme.css',
+        ...standard.flatMap(item => item.css ?? []), ...descriptors.flatMap(item => item.css)]);
     await assert.rejects(buildDirectory({pages:{index: selected}, output:join(folder,'missing'), assets:[]}), /Collection module asset not provided/);
 });
 
