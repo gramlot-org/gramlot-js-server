@@ -95,9 +95,9 @@ export class Page extends BasePage { ${body} main(root) { root.h1('${name}'); } 
         return file;
     };
     const resolve = name => createRequire(import.meta.url).resolve(`@gramlot/gramlot/themes/${name}/theme.css`);
-    const pages = {index: await themed('index', "static css_theme = 'gramlot-compact';"), bare: await themed('bare', 'static css_theme = false;')};
+    const pages = {index: await themed('index', "static css_theme = 'mimi';"), bare: await themed('bare', 'static css_theme = false;')};
     await buildDirectory({pages, output});
-    assert.equal(await readFile(join(output, 'themes/gramlot-compact/theme.css'), 'utf8'), await readFile(resolve('gramlot-compact'), 'utf8'));
+    assert.equal(await readFile(join(output, 'themes/mimi/theme.css'), 'utf8'), await readFile(resolve('mimi'), 'utf8'));
     await assert.rejects(stat(join(output, 'themes/gramlot-base')), {code: 'ENOENT'});
     const own = join(folder, 'own.css');
     await writeFile(own, 'body { margin: 1px; }');
