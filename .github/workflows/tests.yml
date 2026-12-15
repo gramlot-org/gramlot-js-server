@@ -4,11 +4,14 @@ name: tests
 # serverless/ (exporter whose pages run in a browser Web Worker) and create/
 # (npm create @gramlot).
 
-# Full suite only on request: run by hand or from Publish release with full_tests.
+# Run on review request for main, manual dispatch or Publish release with full_tests.
 # The ref inputs override the source of one dependency each: a branch, a tag or a commit.
 # An empty input keeps GRAMLOT_SOURCE_REF for gramlot and gramlot-examples, and the
 # registry version for genro-bag-js. genro-bag is fetched and logged only.
 on:
+  pull_request:
+    branches: [main]
+    types: [ready_for_review]
   workflow_dispatch:
     inputs:
       gramlot_ref:
