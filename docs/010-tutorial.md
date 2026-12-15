@@ -239,13 +239,8 @@ same physical core package. Then run the
 
 Block ID: **GN-110-040**.
 
-Hosted Python and Node galleries can display a footer link to a serverless ZIP.
-In Python, pass `serverless_download_url='/downloads/gramlot-gallery-serverless.zip'`
-to `stage` of gramlot-py-server. On Node.js or Bun, pass the option
-`serverlessDownloadUrl: '/downloads/gramlot-gallery-serverless.zip'` to `startGallery`.
-The deployment serves that static file; the gallery does not generate an archive
-per request. Omit the option when no archive is available. Custom gallery subclasses use
-`serverless_download_url` (Python) or `serverlessDownloadUrl` (JavaScript).
+The deployment serves the static archive at `/downloads/gramlot-gallery-serverless.zip`.
+The gallery command runs without generating archives on request.
 
 Build the archive with `gramlot-serverless gallery OUTPUT`, include the complete
 output directory, and tell users to unzip it and open `index.html`. Both hosted

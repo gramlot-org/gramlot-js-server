@@ -7,6 +7,7 @@ import {dirname, join, posix, sep} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {buildDirectory, checkRoute} from './build-directory.js';
 import {Bag} from '@gramlot/gramlot';
+import {GramlotServer} from '@gramlot/gramlot/gramlot-server';
 import {MultiFramePage} from '@gramlot/gramlot/page';
 
 const require = createRequire(import.meta.url);
@@ -65,12 +66,21 @@ async function stageGallery({gallery, stage, pages, route, catalogs, model, titl
     for (const family of model.families) {
         for (const example of family.examples) cards.set(example.key, example);
     }
-    for (const {url: address} of Object.values(model.routes)) {
-        if (address && address !== 'pages/index') paths.add(address.slice('pages/'.length) + '.js');
+    // Match the Worker host before generating either a link or its downloadable bundle.
+    const host = new GramlotServer({uploadsEnabled:true});
+    const routes = {};
+    for (const [key, route] of Object.entries(model.routes)) {
+        const {url: address, page} = route;
+        if (!address || address === 'pages/index') continue;
+        const {Page} = await moduleAt(page);
+        if (!host.supportsPage(Page)) continue;
+        routes[key] = route;
+        paths.add(address.slice('pages/'.length) + '.js');
     }
+    const available = [...paths].map(path => path.slice(0, -3));
     const markdown = new Map();
     for (const [catalog, folder] of catalogs) {
-        const branch = localNavigation(catalogNavigation(catalog, null, folder));
+        const branch = localNavigation(catalogNavigation(catalog, available, folder));
         for (const node of branch.getNodes()) navigation.setItem(node.label, node.value, {...node.attr});
         for (const file of readdirSync(folder, {recursive:true})) {
             const key = file.split(sep).join('/');
@@ -94,7 +104,6 @@ export class Page extends GalleryIndexPage {
 `);
     await writeFile(join(stage, route + '_aux.js'), `import ${quote(join(gallery, 'gallery_index_page.js'))};
 export {IndexLogic as Logic} from '@gramlot/gramlot/page';\n`);
-    const {routes} = model;
     for (const [key, {page, url: address}] of Object.entries(routes)) {
         if (!address || address === 'pages/index') continue;
         const path = address.slice('pages/'.length);

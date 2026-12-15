@@ -1,4 +1,6 @@
 /** Reusable Node HTTP bridge for the Gramlot server protocol (GC-230). */
+import {WebSocketServer} from 'ws';
+import {authorize, connect, enableChannels} from './store-channel.mjs';
 import {createServer} from 'node:http';
 import {Readable} from 'node:stream';
 import {Application, Site, createApplication, createSite, siteApplications} from './application.mjs';
@@ -24,6 +26,32 @@ async function listen(handler, {hostname, port, onError}) {
             outgoing.end('Internal server error');
         }
     });
+    enableChannels(handler);
+    const sockets = new WebSocketServer({noServer:true});
+    const pending = new Set();
+    let closing = false;
+    server.on('upgrade', async (incoming, socket, head) => {
+        socket.on('error', () => socket.destroy());
+        if (closing) return socket.destroy();
+        pending.add(socket);
+        try {
+            const origin = new URL('http://' + incoming.headers.host).origin;
+            const url = new URL(incoming.url, origin);
+            if (url.origin !== origin) throw new Error('Invalid upgrade origin');
+            const context = await authorize(handler, new Request(url, {headers:incoming.headers, method:incoming.method}));
+            if (closing || socket.destroyed) return;
+            sockets.handleUpgrade(incoming, socket, head, client => {
+                client.on('error', () => client.terminate());
+                try {
+                    const channel = connect(client, context, onError);
+                    client.on('message', (bytes, binary) => channel.message(binary ? bytes : bytes.toString()));
+                    client.once('close', channel.dispose);
+                } catch { client.close(1008); }
+            });
+        } catch {
+            socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
+        } finally { pending.delete(socket); }
+    });
     await new Promise((resolve, reject) => {
         server.once('error', reject);
         server.listen(port, hostname, () => { server.off('error', reject); resolve(); });
@@ -31,7 +59,11 @@ async function listen(handler, {hostname, port, onError}) {
     return {
         server, url: `http://${hostname}:${server.address().port}`,
         async close() {
-            handler.shutdown();
+            closing = true;
+            for (const socket of pending) socket.destroy();
+            for (const client of sockets.clients) client.terminate();
+            await new Promise(resolve => sockets.close(resolve));
+            await handler.shutdown();
             await new Promise((resolve, reject) => {
                 server.close(error => error ? reject(error) : resolve());
                 server.closeAllConnections();

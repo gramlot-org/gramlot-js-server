@@ -1,6 +1,7 @@
 /** The application and the site of the Node.js and Bun adapter.
  * The Python counterparts are `Adapter` and `site_applications` of gramlot_py_server/base.py and
  * `Application`, `Site`, `create_application` and `create_site` of gramlot_py_server/uvicorn.py. */
+import {UnsupportedDb} from '@gramlot/gramlot/page';
 import {GramlotFileServer} from '@gramlot/gramlot/server';
 import {createDispatch} from './fetch.mjs';
 import {Storage} from './storage.mjs';
@@ -16,11 +17,13 @@ import {Storage} from './storage.mjs';
  * and the options of `GramlotFileServer`. A subclass adds its own options and removes them before `super`.
  */
 export class Application {
-    constructor(pages, {code = null, mountPath = '', server = null, ownerForRequest = null,
+    constructor(pages, {db = new UnsupportedDb(), databases = {}, code = null, mountPath = '', server = null, ownerForRequest = null,
                         contentSecurityPolicy = null, assets = {}, ...options} = {}) {
         const trimmed = mountPath.replace(/^\/+|\/+$/g, '');
         this._mountPath = trimmed ? `/${trimmed}` : '';
         this.code = code;
+        this.db = db;
+        this.databases = new Map(Object.entries(databases));
         this.contentSecurityPolicy = contentSecurityPolicy;
         this.assets = {...assets};
         this.ownerForRequest = ownerForRequest;
@@ -29,6 +32,16 @@ export class Application {
         this._storage = null;
         this._dispatch = null;
     }
+
+    get dbCapabilities() { return this.db.capabilities; }
+    get asyncDb() { return this.db; }
+
+    getDb(name) {
+        if (!this.databases.has(name)) throw new RangeError(`Unknown database: ${name}`);
+        return this.databases.get(name);
+    }
+
+    getAsyncDb(name) { return this.getDb(name); }
 
     /** The mount prefix: `/<segments>`, or `''` at the root. */
     get mountPath() { return this._mountPath; }
@@ -74,7 +87,7 @@ export class Site {
 
     fetch(request) { return this.applicationOf(new URL(request.url).pathname).fetch(request); }
 
-    shutdown() { for (const application of this.applications) application.shutdown(); }
+    async shutdown() { await Promise.all(this.applications.map(application => application.shutdown())); }
 }
 
 /**

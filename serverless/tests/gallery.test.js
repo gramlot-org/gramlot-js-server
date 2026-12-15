@@ -16,6 +16,10 @@ test('each offline lesson owns its data and code, while the index contains only 
     const fixtures = join(root, 'tests/fixtures/gallery');
     const {routes} = await buildStaticGallery({output, catalogs:[[join(fixtures, 'catalog.json'), join(fixtures, 'pages')]]});
     const worker = route => readFile(join(output, 'assets/workers', route + '.js'), 'utf8');
+    const reports = 'chart_gallery/85-chart-reports/';
+    assert.ok(routes.includes(reports + 'attributes'));
+    assert.ok(!routes.includes(reports + 'sales'));
+    assert.ok(!(await worker('chart_gallery')).includes('85-chart-reports/sales/index.html'));
     const common = buildGallery().routes;
     for (const {url} of Object.values(common)) {
         if (url && url !== 'pages/index') assert.ok(routes.includes(url), url);

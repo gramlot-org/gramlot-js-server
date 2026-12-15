@@ -16,8 +16,20 @@ host requires Bun`). Both also export `Application`, `Site`, `createApplication`
 `@gramlot/gramlot` is a peer: one copy for adapter and
 pages. `Page`: `@gramlot/gramlot/page`; `GramlotServer`, `GramlotFileServer`:
 `@gramlot/gramlot/server`. No command. Optional peer
-`@gramlot/gramlot-examples` for `startGallery` and `stage` (`src/gallery.mjs`, not exported).
-`stage(folder, catalogs, prefix)` writes one gallery into a folder and returns its assets.
+`@gramlot/gramlot-examples` provides the `gramlot-gallery` command and the invoice model.
+The command mounts one application per gallery and serves the original files directly.
+The optional peer `@asqueel/asqueel-js` supplies the model queries for `AsqueelDb`.
+Pass the database as the application's `db`. `DbPage` from `@gramlot/gramlot/db` supplies
+`dbSelect` using `table`, `select_qs` or `select_id`. `AsqueelPage` adds the requirement
+`db: ['extended.table']`. `AsqueelRelations` uses that database, `static relationRoots`
+and the `relation_tree` endpoint. `relationTree` and `relationLevel` compose the tree.
+`openInvoiceDatabase()` uses the PostgreSQL environment (default `gramlot_base_asqueel`)
+and requires a read-only connection. The owner calls `await db.close()` on shutdown.
+
+The application exposes `dbCapabilities`, `asyncDb`, `getDb(name)` and `getAsyncDb(name)`.
+Without a database, pages requiring database access are unavailable. Storage nodes support
+`open(mode)` and `asyncOpen(mode)` for incremental reads, writes and close. The static
+export checks the Worker capabilities before including a lesson in the menu or the build.
 
 <a id="gn-130-010"></a>
 
@@ -47,8 +59,18 @@ In order, each path under `mountPath`:
 | `GET`/`HEAD` | key of `assets` | — | 200, its `type` |
 | `GET`/`HEAD` | `*.css`, `*.js` below pages | — | 200 file |
 | `POST` | `/gramlot/rpc` | envelope `{id, pageId, contentType, name, params}`, TYTX JSON | 200 `application/jsonl`, `X-TYTX-Transport: jsonl`: JSONL [answer](https://gramlot.readthedocs.io/en/latest/docs/public/101-server-protocol.html#gc-101-020), line 1 `{"__envelope": {id, contentType, value?, error?, __blocks}}`, then `__blocks` Bag blocks |
+| `GET` with WebSocket upgrade | `/gramlot/store?pageId=…` | Same origin and page owner | 101 for an authorized page, 403 on failed authorization |
 | `POST` | `/gramlot/close` | `{pageId}` | 200 `{"ok":true}` |
 | `GET` | page path, `<path>/index.html` | — | 200 HTML bootstrap, CSP header when configured, `Set-Cookie: gramlot_owner` |
+
+`startServer` and `startSite` advertise `websocketUrl` under the application mount.
+Node uses `ws` and Bun uses its native WebSocket server. A standalone `fetch` handler
+does not handle upgrades. The browser keeps Source calls on HTTP. A page and its
+attached children share a socket for data RPC, publications and binder updates.
+Each JSONL answer carries the destination `pageId` in its first line and retains
+the original Bag blocks. Cancel discards the reply to a pending call. An endpoint
+already running may still complete. Disconnect closes attached pages unless the
+server advertises `pageStoreReconnect`, in which case they can reconnect until expiry.
 
 Page/RPC and ordinary assets use `Cache-Control: no-store`; runtime adds `X-Content-Type-Options: nosniff`. Runtime, Markdown runtime, inspector and theme files use `no-cache` with a strong `ETag` (SHA-256 of the content; runtimes at startup, theme files once per path, mtime and size) and `Last-Modified`; a matching `If-None-Match`, or without it an `If-Modified-Since` not older than the file, answers 304 with no body. Verified collection files use fingerprinted URLs and `public, max-age=31536000, immutable`, serving the bytes verified at startup.
 A page response sets the cookie `gramlot_owner`. Every 405 has `Allow`: `GET, HEAD` runtime, themes,

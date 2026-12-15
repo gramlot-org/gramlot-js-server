@@ -8,8 +8,23 @@ class HtmlPage extends Page {
  details(root) { root.span('Remote HTML'); }
 }
 HtmlPage.registerSource('details');
+class FamilyPage extends Page {
+ main(root) { root.iframe({src:'/child', title:'Child'}); }
+ async echo({value, delay}) {
+  await new Promise(resolve => setTimeout(resolve, delay));
+  return value;
+ }
+}
+FamilyPage.registerEndpoint('echo');
+class ChildPage extends FamilyPage {
+ main(root) { root.h1('Child'); }
+}
 class TestServer extends GramlotServer {
- async resolvePage() { return HtmlPage; }
+ async resolvePage(path) {
+  if (path === '/family') return FamilyPage;
+  if (path === '/child') return ChildPage;
+  return HtmlPage;
+ }
  async resolveResources() { return {css: [], js: []}; }
 }
 const STRICT_CSP = "script-src 'nonce-{nonce}'; object-src 'none'; base-uri 'none'";

@@ -14,6 +14,9 @@ Block ID: **GN-130-005**.
 | `@gramlot/gramlot-js-server/bun` | `startServer(options)`, `startSite(applications, options)` | Bun, `Bun.serve`; throws `The Bun host requires Bun` elsewhere |
 | `@gramlot/gramlot-js-server/storage` | `Storage`, `StorageNode` | Node.js and Bun |
 | `@gramlot/gramlot-js-server/visual-editor` | `VisualEditorDocuments` | Node.js and Bun |
+| `@gramlot/gramlot-js-server/db/asqueel` | `AsqueelDb`, `AsqueelPage` | Node.js and Bun |
+| `@gramlot/gramlot-js-server/db/asqueel-relations` | `AsqueelRelations`, `relationTree`, `relationLevel` | Node.js and Bun |
+| `@gramlot/gramlot-js-server/gallery/base/asqueel` | `openInvoiceDatabase()` | Node.js, PostgreSQL |
 
 The two host modules also export `Application`, `Site`, `createApplication`,
 `createSite` and `siteApplications` (section 035).
@@ -23,10 +26,20 @@ resolve the same copy of the core, or `instanceof Page` fails
 ([Troubleshooting](040-troubleshooting.md)). The Page base class,
 `GramlotServer` and `GramlotFileServer` are the core's: `@gramlot/gramlot/page` and
 `@gramlot/gramlot/server`. The package installs no command.
-`@gramlot/gramlot-examples` is an optional peer dependency.
-Only `startGallery` and `stage` of `src/gallery.mjs` need it; that module is not in the package `exports`.
-`stage(folder, catalogs, prefix)` writes the pages of a gallery into a folder and returns its assets.
-A host that serves several galleries in one application stages each one with its own prefix.
+`@gramlot/gramlot-examples` provides the `gramlot-gallery` command and the invoice model.
+The command mounts one application per gallery and serves the original files directly.
+The optional peer `@asqueel/asqueel-js` supplies the model queries for `AsqueelDb`.
+Pass the database as the application's `db`. `DbPage` from `@gramlot/gramlot/db` supplies
+`dbSelect` using `table`, `select_qs` or `select_id`. `AsqueelPage` adds the requirement
+`db: ['extended.table']`. `AsqueelRelations` uses that database, `static relationRoots`
+and the `relation_tree` endpoint. `relationTree` and `relationLevel` compose the tree.
+`openInvoiceDatabase()` uses the PostgreSQL environment (default `gramlot_base_asqueel`)
+and requires a read-only connection. The owner calls `await db.close()` on shutdown.
+
+The application exposes `dbCapabilities`, `asyncDb`, `getDb(name)` and `getAsyncDb(name)`.
+Without a database, pages requiring database access are unavailable. Storage nodes support
+`open(mode)` and `asyncOpen(mode)` for incremental reads, writes and close. The static
+export checks the Worker capabilities before including a lesson in the menu or the build.
 
 <a id="gn-130-010"></a>
 
@@ -68,8 +81,18 @@ Paths are shown with the default `GramlotServer` options and without mount prefi
 | `GET`, `HEAD` | a key of `assets` | — | 200, the `type` of the entry |
 | `GET`, `HEAD` | `*.css`, `*.js` below the pages folder | — | 200 `text/css` or `text/javascript` |
 | `POST` | `/gramlot/rpc` | the request envelope `{id, pageId, contentType, name, params}` as TYTX JSON, `application/json` | 200 `application/jsonl` with `X-TYTX-Transport: jsonl`, the JSONL [answer](https://gramlot.readthedocs.io/en/latest/docs/public/101-server-protocol.html#gc-101-020) of `GramlotServer.call`: line 1 `{"__envelope": {id, contentType, value?, error?, __blocks}}`, then `__blocks` Bag blocks |
+| `GET` with WebSocket upgrade | `/gramlot/store?pageId=…` | Same origin and page owner | 101 for an authorized page, 403 on failed authorization |
 | `POST` | `/gramlot/close` | `{"pageId"}` | 200 `{"ok": true}`, always |
 | `GET` | any page path (`/`, `/orders`, `/orders/index.html`) | — | 200 `text/html`, the bootstrap document; `Content-Security-Policy` when configured; `Set-Cookie: gramlot_owner=…` |
+
+`startServer` and `startSite` advertise `websocketUrl` under the application mount.
+Node uses `ws` and Bun uses its native WebSocket server. A standalone `fetch` handler
+does not handle upgrades. The browser keeps Source calls on HTTP. A page and its
+attached children share a socket for data RPC, publications and binder updates.
+Each JSONL answer carries the destination `pageId` in its first line and retains
+the original Bag blocks. Cancel discards the reply to a pending call. An endpoint
+already running may still complete. Disconnect closes attached pages unless the
+server advertises `pageStoreReconnect`, in which case they can reconnect until expiry.
 
 Page and RPC responses carry `Cache-Control: no-store`. The runtime carries
 `X-Content-Type-Options: nosniff`. The runtime, the Markdown runtime, the inspector and the theme

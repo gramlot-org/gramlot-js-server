@@ -107,7 +107,7 @@ export async function createDispatch({pages, server = null, ownerForRequest = nu
     // The validators of the theme files: filename -> {stamp: mtime and size, validators}.
     const themeValidators = new Map();
     const ownerOf = ownerForRequest ?? (async request => cookieOwner(request));
-    return {server, prefix, async fetch(request) {
+    return {server, prefix, ownerOf, async fetch(request) {
         const url = new URL(request.url);
         const reply = (body, status, type = 'text/plain; charset=utf-8', headers = {}) =>
             new Response(body, {status, headers: {'Content-Type': type, 'Cache-Control': 'no-store', ...headers}});

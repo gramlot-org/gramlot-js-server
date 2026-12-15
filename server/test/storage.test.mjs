@@ -76,3 +76,24 @@ test('addMount replaces a mount with the same name', t => {
     storage.addMount({name: 'lessons', protocol: 'local', base_path: folder});
     assert.equal(storage.node('lessons:outside.md').readText(), 'outside');
 });
+
+test('storage capabilities cover incremental reads and writes in both modes', async t => {
+    const {storage} = fixture(t);
+    assert.ok(Object.values(storage.capabilities.base).every(Boolean));
+    assert.equal(storage.capabilities.extended.path, true);
+    assert.equal(storage.capabilities.extended.url, false);
+    const node = storage.node('lessons:notes/second.md');
+    for (const acquire of [mode => node.open(mode), mode => node.asyncOpen(mode)]) {
+        const writer = await acquire('w');
+        try {
+            assert.equal(await writer.write(Buffer.from('1234')), 4);
+            assert.equal(await writer.write('5'), 1);
+        } finally { await writer.close(); }
+        const reader = await acquire('r');
+        try {
+            assert.equal((await reader.read(2)).toString(), '12');
+            assert.equal((await reader.read(4)).toString(), '345');
+            assert.equal((await reader.read(1)).length, 0);
+        } finally { await reader.close(); }
+    }
+});

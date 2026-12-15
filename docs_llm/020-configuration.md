@@ -88,6 +88,11 @@ or missing owner: rpc outcome `page_expired`, close 200 and no effect.
 `ownerForRequest(request)` → owner, compared with `===`, replaces the cookie (no cookie set):
 derive the owner from the application's session.
 
+The WebSocket upgrade uses the same owner lookup. The browser must send an
+`Origin` matching the request origin and the page's cookie or application credentials.
+Every child attached to the channel must have the same owner. A proxy must preserve
+the public origin and forward WebSocket upgrades for the mounted `/gramlot/store` route.
+
 <a id="gn-120-025"></a>
 
 ## 025 · Limits
@@ -166,9 +171,8 @@ core runtime, optional asset and prepared collections together.
 
 Block ID: **GN-120-045**.
 
-The `startGallery` option `editorJavaScript` supplies one JS page to the Visual
-Editor. The page is read-only unless the option `remoteEdit` is `true`. The adapter's VisualEditorDocuments service accepts a
-host-owned key/file map, not arbitrary browser paths.
+The host configures the Visual Editor through `VisualEditorDocuments`. The service accepts a
+host-owned key/file map. Documents are read-only unless the host enables editing.
 
 Save validates UTF-8, size, syntax and revision and atomically replaces the file;
 it does not execute the module. Preview requires editing permission and the saved

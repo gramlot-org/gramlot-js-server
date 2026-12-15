@@ -1,6 +1,8 @@
 /** The storage of the Node.js and Bun adapter: names for folders of the local file system.
  * The Python counterpart is gramlot_py_server/storage.py. */
-import {existsSync, lstatSync, readFileSync, readlinkSync, realpathSync, writeFileSync} from 'node:fs';
+import {storageCapabilities} from '@gramlot/gramlot/page';
+import {open} from 'node:fs/promises';
+import {openSync, closeSync, readSync, writeSync, existsSync, lstatSync, readFileSync, readlinkSync, realpathSync, writeFileSync} from 'node:fs';
 import {dirname, isAbsolute, relative, resolve, sep} from 'node:path';
 
 /** The real path of `path`: the links of the part that exists are resolved, as Python `Path.resolve()`.
@@ -29,6 +31,32 @@ export class StorageNode {
     readBytes() { return readFileSync(this.path); }
     writeText(text) { writeFileSync(this.path, text, 'utf8'); }
     writeBytes(bytes) { writeFileSync(this.path, bytes); }
+    open(mode) {
+        const fd = openSync(this.path, mode);
+        let closed = false;
+        function check() { if (closed) throw new Error('Closed file'); }
+        return {
+            read(size) {
+                check();
+                const bytes = Buffer.alloc(size);
+                return bytes.subarray(0, readSync(fd, bytes, 0, size, null));
+            },
+            write(data) { check(); return writeSync(fd, data); },
+            close() { check(); closed = true; closeSync(fd); },
+        };
+    }
+    async asyncOpen(mode) {
+        const file = await open(this.path, mode);
+        return {
+            async read(size) {
+                const bytes = Buffer.alloc(size);
+                const {bytesRead} = await file.read(bytes, 0, size, null);
+                return bytes.subarray(0, bytesRead);
+            },
+            async write(data) { return (await file.write(data)).bytesWritten; },
+            close() { return file.close(); },
+        };
+    }
     toString() { return this.path; }
 }
 
@@ -40,6 +68,7 @@ export class StorageNode {
  * `readText`, `readBytes`, `writeText`, `writeBytes`.
  */
 export class Storage {
+    capabilities = storageCapabilities({base:true, extended:['path']});
     constructor() { this._mounts = new Map(); }
 
     /** The folder of each mount, by name. */

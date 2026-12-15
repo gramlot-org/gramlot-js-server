@@ -8,6 +8,15 @@ are described in `.github/release-notes/`.
 
 ## [Unreleased]
 
+## [0.6.1] — 2026-12-15
+
+### Changed
+
+- Serve the PageStore channel on Node and Bun (#45).
+- Expose the Asqueel gallery modules and preserve compiled query keys
+  and column metadata (#44, #267).
+- Check page requirements when exporting offline galleries.
+
 ## [0.6.0] — 2026-12-13
 
 ### Breaking changes

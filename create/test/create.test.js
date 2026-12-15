@@ -46,7 +46,7 @@ test('page: pages/index.js with Page, pages/index_aux.js with Logic, the scripts
     assert.equal(manifest.name, 'my-form');
     assert.deepEqual(manifest.scripts, {build: 'gramlot-serverless build pages/index.js -o index.html',
         start: 'node serve.mjs', 'start:bun': 'bun serve.mjs'});
-    assert.equal(serverPeers['@gramlot/gramlot'], '^0.6.0');
+    assert.equal(serverPeers['@gramlot/gramlot'], '*');
     assert.deepEqual(manifest.dependencies, {'@gramlot/gramlot': '*',
         '@gramlot/gramlot-js-server': '*', '@gramlot/gramlot-serverless': '*'});
     const page = await import(join(project, 'pages/index.js'));

@@ -11,6 +11,43 @@ try {
  const {plain:url,strict,permissive}=JSON.parse(await new Promise((res,rej)=>{const timer=setTimeout(()=>rej(Error('startup timeout')),10000);createInterface({input:child.stdout}).once('line',line=>{clearTimeout(timer);res(line);});child.once('exit',code=>{clearTimeout(timer);rej(Error(`exit ${code}`));});}));
  browser=await chromium.launch({headless:true,executablePath});
  const page=await browser.newPage(), errors=[];page.on('pageerror',e=>errors.push(String(e)));
+ const sockets=[], frames=[], http=[];
+ page.on('websocket', socket=>{
+  sockets.push(socket.url());
+  socket.on('framesent', ({payload})=>frames.push(JSON.parse(payload)));
+ });
+ page.on('request', request=>{
+  if(new URL(request.url()).pathname==='/gramlot/rpc') http.push(request.postDataJSON().contentType);
+ });
+ await page.goto(url+'/family');
+ await page.waitForFunction(()=>window.gramlot?._pageStore?.routes.size===1);
+ const member=page.frames().find(frame=>frame.url()===url+'/child');
+ assert.equal(await member.evaluate(()=>window.gramlot.rpc.call('data','echo',{value:'child',delay:0})),'child');
+ const calls=await page.evaluate(async()=>{
+  const {rpc,_pageStore}=window.gramlot, order=[];
+  const echo=(value,delay,options)=>rpc.call('data','echo',{value,delay},options);
+  const slow=echo('slow',120).then(value=>order.push(value));
+  const fast=echo('fast',0).then(value=>order.push(value));
+  const abort=new AbortController();
+  const late=echo('late',50,{signal:abort.signal}).catch(error=>error.message);
+  abort.abort(new Error('Cancelled by caller'));
+  await Promise.all([slow,fast]);
+  return {order, cancelled:await late, pending:_pageStore.calls.size};
+ });
+ assert.deepEqual(calls,{order:['fast','slow'],cancelled:'Cancelled by caller',pending:0});
+ assert.equal(sockets.length,1);
+ assert.ok(frames.some(message=>message.op==='cancel'));
+ assert.equal(frames.filter(message=>message.name==='echo').length,4);
+ assert.deepEqual(http,['source','source']);
+ const disconnected=await page.evaluate(async()=>{
+  const {rpc,_pageStore}=window.gramlot;
+  const call=rpc.call('data','echo',{value:'late',delay:500}).catch(error=>error.message);
+  _pageStore.socket.close();
+  return await call;
+ });
+ assert.match(disconnected,/disconnected/i);
+ assert.deepEqual(errors,[]);
+ console.log('PASS family, HTTP Source, concurrent socket RPC, cancel and disconnect '+runtime);
  await page.goto(url);await page.waitForFunction(()=>window.gramlot?.state==='started');
  assert.equal(await page.locator('h1').textContent(),'Hello World');
  const result=await page.evaluate(async()=>{

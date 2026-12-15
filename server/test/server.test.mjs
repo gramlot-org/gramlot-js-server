@@ -34,7 +34,7 @@ test('real listener serves packaged runtime and the envelope on rpc; errors and 
         const {config} = bootstrap(html).argument;
         pageId = config.pageId;
         assert.ok(!html.includes('<h1>'));
-        assert.deepEqual(config, {pageId, rpcUrl: '/gramlot/rpc', closeUrl: '/gramlot/close',
+        assert.deepEqual(config, {pageId, websocketUrl:'/gramlot/store', rpcUrl: '/gramlot/rpc', closeUrl: '/gramlot/close',
             rootId: 'gramlot-root', capabilities: [], nameSyntax: NAME_SYNTAX.toJSON()});
         // The application's own identity system replaces the owner cookie.
         assert.deepEqual(opened.headers.getSetCookie(), []);
@@ -145,7 +145,7 @@ test('mount prefix: bootstrap URLs carry it once; requests carry it, outside it 
         const {runtime, argument} = bootstrap(html);
         assert.equal(runtime, '/app/assets/gramlot.js');
         assert.equal((await fetch(app.url + runtime)).status, 200);
-        assert.deepEqual(argument.config, {pageId: argument.config.pageId, rpcUrl: '/app/gramlot/rpc',
+        assert.deepEqual(argument.config, {websocketUrl:'/app/gramlot/store', pageId: argument.config.pageId, rpcUrl: '/app/gramlot/rpc',
             closeUrl: '/app/gramlot/close', rootId: 'gramlot-root', capabilities: [], nameSyntax: NAME_SYNTAX.toJSON()});
         assert.deepEqual(argument.resources, {
             collections: new GramlotServer().collections.map(({name,module,buildId})=>({name,url:"/app"+module,buildId})), css: ['/app/themes/gramlot-base/theme.css', ...collectionCss('/app'), '/app/themes/theme.css', 'local.css', 'https://cdn.example/remote.css',
