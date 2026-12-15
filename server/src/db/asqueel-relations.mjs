@@ -2,7 +2,8 @@
  * The reference is gramlot-rust-server/src/asqueel_relations.rs (`relation_level`) with `relation_tree` of
  * src/tree_store.rs. The Python counterpart is gramlot_py_server/asqueel_relations.py, which also shows
  * virtual columns, composites and column groups: the invoice model has none of them. */
-import {Bag, Page, TreeStoreResolver} from '@gramlot/gramlot/page';
+import {AsqueelPage} from './asqueel.mjs';
+import {Bag, TreeStoreResolver} from '@gramlot/gramlot/page';
 
 // The source is a SqlSourceBag of Asqueel JS: its Bag class can come from another copy of @genrojs/bag.
 function isBag(value) {
@@ -154,14 +155,14 @@ export function relationLevel(source, roots, request) {
 }
 
 /** Opt in to relation metadata by declaring allowed root tables on the page: `static relationRoots`.
- * The host gives the page `database`, the Asqueel JS model queries whose source the tree browses. */
-export class AsqueelRelations extends Page {
+ * The tree reads the model source of the application database. */
+export class AsqueelRelations extends AsqueelPage {
     static relationRoots = [];
 
     relation_tree(request) {
         const roots = this.constructor.relationRoots;
         if (!Array.isArray(roots)) throw new TypeError('relationRoots must be an array');
-        return relationLevel(this.database.model.builder.source, roots, request);
+        return relationLevel(this.db.queries.model.builder.source, roots, request);
     }
 }
 
@@ -183,7 +184,6 @@ export function relationTree(parent, {datapath, table, treeAttributes = {}}) {
         selectedPath: '^.selection', internalNames: '^.internalNames', favorites: '^.favorites',
         favoritesLabel: 'Favorites'});
     const actions = tree.rowActions({position: 'end', actionState: 'treeFavoriteActionState', state: '^.favorites'});
-    // The reference writes the glyphs ♡ and ⓘ; the core accepts only icon names or image assets.
     actions.button({rowAction: 'favorite', icon: 'bookmark', title: 'Add favorite'})
         .dataController({func: 'treeFavoriteToggle', favoriteKey});
     actions.button({icon: 'info', title: 'Inspect attributes'}).dataController({func: 'treeInspect'});

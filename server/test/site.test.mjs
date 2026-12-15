@@ -207,3 +207,39 @@ test('the inspector of the core is served beside the runtime', async t => {
     assert.equal(again.status, 304);
     assert.equal((await fetch(url, {method: 'POST'})).status, 405);
 });
+
+test('each application checks the requirements of a page against its own services', async t => {
+    const {DbPage} = await import('@gramlot/gramlot/db');
+    const {AsqueelDb, AsqueelPage} = await import('../src/db/asqueel.mjs');
+    const db = new AsqueelDb({});
+    const stopped = [];
+    class Service extends Application {
+        async shutdown() {
+            await super.shutdown();
+            await new Promise(resolve => setTimeout(resolve, 5));
+            stopped.push(this.code);
+        }
+    }
+    const folder = await mkdtemp(join(tmpdir(), 'gramlot-services-'));
+    t.after(() => rm(folder, {recursive:true, force:true}));
+    const site = await createSite([
+        {code:'public', pages:folder},
+        {code:'invoices', pages:folder, appClass:Service, db, databases:{reports:db}},
+    ]);
+    const first = site.applicationOf('/public/');
+    const second = site.applicationOf('/invoices/');
+    try {
+        for (const Page of [DbPage, AsqueelPage]) {
+            assert.equal(first.gramlotServer.supportsPage(Page), false);
+            assert.equal(second.gramlotServer.supportsPage(Page), true);
+        }
+        assert.equal(second.asyncDb, db);
+        assert.equal(second.getDb('reports'), db);
+        assert.equal(second.getAsyncDb('reports'), db);
+        assert.throws(() => first.getDb('reports'), /Unknown database/);
+        assert.throws(() => first.db.pkey('invc.state'), /unsupported/);
+    } finally {
+        await site.shutdown();
+    }
+    assert.deepEqual(stopped, ['invoices']);
+});

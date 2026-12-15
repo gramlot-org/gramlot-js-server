@@ -1,133 +1,51 @@
-/** The gallery of @gramlot/gramlot-examples, on Node and on Bun. */
+/** Serve the installed lessons directly, as the gramlot-gallery command does. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {existsSync, readFileSync} from 'node:fs';
-import {mkdtemp, rm, writeFile} from 'node:fs/promises';
-import {tmpdir} from 'node:os';
+import {readFile} from 'node:fs/promises';
+import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
-import {fileURLToPath, pathToFileURL} from 'node:url';
-import {stage, startGallery} from '../src/gallery.mjs';
+import {toTytx} from '@gramlot/gramlot';
+import {readAnswer} from '@gramlot/gramlot/documents';
+import {galleryApplicationClass} from '@gramlot/gramlot-examples/gallery/gallery-application.js';
 
-const runtime = globalThis.Bun ? 'bun' : 'node';
+const {Application, startSite} = await import(globalThis.Bun ? '../src/bun.mjs' : '../src/node.mjs');
+const pages = fileURLToPath(new URL('./pages/', import.meta.resolve('@gramlot/gramlot-examples')));
+const lesson = '00-html_svg/01-html_basics/01-hello_world';
 
-test('the gallery stages one route per example under the mount prefix', async () => {
-    const app = await startGallery({runtime, port: 0, mountPath: '/js/', serverlessDownloadUrl: '/downloads/gallery.zip'});
-    const get = path => fetch(app.url + path);
-    try {
-        assert.equal(app.galleryUrl, `${app.url}/js/`);
-        assert.equal(readFileSync(join(app.pages, 'index_aux.js'), 'utf8'),
-            "export {IndexLogic as Logic} from '@gramlot/gramlot/page';\n");
-        const framed = readFileSync(`${app.pages}/pages/00-html_svg/01-html_basics/01-hello_world.js`, 'utf8');
-        const full = readFileSync(`${app.pages}/pages/05-grid/13_editing.js`, 'utf8');
-        assert.ok(framed.includes("super.main(root.main({class: 'example-page stack'}), ...args)"));
-        assert.ok(full.includes('super.main(root, ...args)'));
-        const editor = readFileSync(`${app.pages}/pages/06-editors/03-html.js`, 'utf8');
-        assert.ok(editor.includes('super.main(root, ...args)'));
-        assert.ok(readFileSync(`${app.pages}/index.js`, "utf8").includes('logoUrl = "/js/assets/branding/svg/gramlot-horizontal-primary.svg"'));
-        assert.match(readFileSync(`${app.pages}/index.js`, 'utf8'), /serverlessDownloadUrl = "\/downloads\/gallery.zip"/);
-        const companion = `${app.pages}/pages/02-binding/01-paths_and_updates/foo_data.tytx`;
-        assert.ok(existsSync(companion));
-        assert.match(readFileSync(companion,'utf8'), /Ada Lovelace/);
-        const index = await get('/js/');
-        assert.equal(index.status, 200);
-        assert.match(await index.text(), /<title>Gramlot examples<\/title>/);
-        const manifestResponse = await get('/js/app.webmanifest');
-        assert.equal(manifestResponse.headers.get('content-type'), 'application/manifest+json');
-        const manifest = await manifestResponse.json();
-        assert.equal(manifest.start_url, '/js/');
-        assert.equal(manifest.icons[0].src, '/js/assets/branding/app-icon.png');
-        assert.equal((await get(manifest.icons[0].src)).headers.get('content-type'), 'image/png');
-        assert.equal((await fetch(app.url + '/js/app.webmanifest', {method: 'HEAD'})).status, 200);
-        assert.equal((await fetch(app.url + '/js/app.webmanifest', {method: 'POST'})).status, 405);
-        assert.equal((await get('/js/pages/00-html_svg/01-html_basics/01-hello_world/app.webmanifest')).status, 404);
-        const main = JSON.parse((await get('/js/pages/02-binding/02-editing/03-forms').then(response => response.text()))
-            .match(/new PageBootstrap\((.*)\)\.run\(\)/s)[1]);
-        assert.deepEqual(main.resources.css.at(-1), '/js/pages/02-binding/02-editing/03-forms.css');
-        assert.ok(main.resources.collections.some(item => item.name === 'grid'));
-        // typst is outside the standard set (gramlot-org/gramlot#84): only its lesson declares it.
-        assert.ok(!main.resources.collections.some(item => item.name === 'typst'));
-        const typstHtml = await get('/js/pages/06-editors/05-typst').then(response => response.text());
-        const typst = JSON.parse(typstHtml.match(/new PageBootstrap\((.*)\)\.run\(\)/s)[1]);
-        const typstCollection = typst.resources.collections.find(item => item.name === 'typst');
-        assert.equal((await get(typstCollection.url)).status, 200);
-        const textboxHtml = await get('/js/pages/01-inputs/01-text/01-textbox').then(response => response.text());
-        const textbox = JSON.parse(textboxHtml.match(/new PageBootstrap\((.*)\)\.run\(\)/s)[1]);
-        assert.deepEqual(textbox.resources.collections.map(item => item.name), main.resources.collections.map(item => item.name));
-        for (const collection of textbox.resources.collections) {
-            const resource = await get(collection.url);
-            assert.equal(resource.status, 200);
-            assert.equal(resource.headers.get('cache-control'), 'public, max-age=31536000, immutable');
-        }
-        assert.equal((await get('/js/pages/02-binding/02-editing/03-forms.css')).status, 200);
-        const aux = await get('/js/pages/03-controllers/01-logic/03-named_logic_aux.js');
-        assert.match(aux.headers.get('content-type'), /^text\/javascript/);
-        assert.match(await aux.text(), /gramlot\.addProxy\('logic',/);
-        const lesson = await get('/js/pages/03-controllers/01-logic/03-named_logic.js');
-        assert.match(lesson.headers.get('content-type'), /^text\/plain/);
-        assert.match(await lesson.text(), /export class Page extends GalleryPage/);
-        assert.equal((await get('/js/pages/03-controllers/01-logic/03-named_logic.md')).headers.get('content-type'), 'text/plain');
-        for (const path of ['/js/gallery/dist/gallery.js', '/js/gallery/dist/frame.js', '/js/gallery/gallery.css',
-            '/js/assets/branding/svg/gramlot-horizontal-primary.svg', '/js/themes/gramlot-base/theme.css', '/js/assets/gramlot.js']) {
-            assert.equal((await get(path)).status, 200, path);
-        }
-        for (const path of ['/', '/e01', '/gallery/gallery.css']) assert.equal((await get(path)).status, 404, path);
-        // Setup quick starts belong to the server documentation, not gallery routes.
-        assert.equal((await get(`/js/${runtime}-01`)).status, 404);
-    } finally { await app.close(); }
-    assert.equal(existsSync(app.pages), false, 'close removes the staged pages');
+test('a gallery uses the installed folder for both execution and the Code view', async t => {
+    const source = await readFile(join(pages, lesson+'.js'), 'utf8');
+    const app = await startSite([{code:'gallery', pages, appClass:galleryApplicationClass(Application)}]);
+    t.after(() => app.close());
+    const gallery = app.site.applicationOf('/gallery/');
+    assert.equal(gallery.storage.node('gallery:'+lesson+'.js').readText(), source);
+    assert.equal((await fetch(app.url+'/gallery/')).status, 200);
+    const opened = await fetch(app.url+'/gallery/'+lesson);
+    assert.equal(opened.status, 200);
+    const cookie = opened.headers.get('set-cookie').split(';')[0];
+    const {config, resources} = JSON.parse((await opened.text()).match(/new PageBootstrap\((.*)\)\.run\(\)/s)[1]);
+    assert.equal(config.rpcUrl, '/gallery/gramlot/rpc');
+    assert.equal(config.websocketUrl, '/gallery/gramlot/store');
+    for (const {url} of resources.collections) {
+        const response = await fetch(app.url+url);
+        assert.equal(response.status, 200, url);
+        assert.match(response.headers.get('cache-control'), /immutable/);
+        await response.arrayBuffer();
+    }
+    const result = await fetch(app.url+config.rpcUrl, {method:'POST', headers:{cookie,'content-type':'application/json'},
+        body:toTytx({id:'open', pageId:config.pageId, contentType:'source', name:'main', params:{}})});
+    const wire = await result.text();
+    assert.equal(readAnswer(wire)[0].error, undefined);
+    assert.match(wire,/Hello, Gramlot!/);
+    assert.equal(await readFile(join(pages, lesson+'.js'), 'utf8'), source);
 });
 
-test('the companion of an example re-exports every name of its module: valid with and without Logic', async () => {
-    const fixtures = new URL('./fixtures/gallery/', import.meta.url);
-    const catalog = [fileURLToPath(new URL('catalog.json', fixtures)), fileURLToPath(new URL('pages/', fixtures))];
-    const app = await startGallery({runtime, port: 0, mountPath: '/js', catalogs: [catalog]});
-    const folder = await mkdtemp(join(tmpdir(), 'gramlot-linked-'));
-    try {
-        const keys = ['modules-01', 'modules-02'];
-        for (const [key, file] of [[keys[0], '01_without_logic'], [keys[1], '02_with_logic']]) {
-            const aux = await fetch(`${app.url}/js/pages/modules/${file}_aux.js`);
-            assert.equal(aux.status, 200, key);
-            const text = await aux.text();
-            assert.equal(text, `export * from "/js/pages/modules/${file}.js";\n`);
-            assert.ok((await fetch(`${app.url}/js/pages/modules/${file}.js`)).headers.get('content-type').startsWith('text/javascript'));
-            // The page of the example names its companion, whatever the module exports.
-            const html = await fetch(`${app.url}/js/pages/modules/${file}`).then(response => response.text());
-            const {resources} = JSON.parse(html.match(/new PageBootstrap\((.*)\)\.run\(\)/s)[1]);
-            assert.deepEqual(resources.js, [{url: `/js/pages/modules/${file}_aux.js`, group: null}], key);
-            // The URL of the module is a path of the server: link the same module from its file, as the browser links the URL.
-            await writeFile(join(folder, `${key}.mjs`), text.replace('"/js/pages/', `"${new URL('pages/', fixtures).href}`));
-        }
-        const [plain, logic] = await Promise.all(keys.map(key => import(pathToFileURL(join(folder, `${key}.mjs`)).href)));
-        assert.equal(Object.hasOwn(plain, 'Logic'), false, 'no Logic to link: not an error');
-        assert.equal(typeof plain.Page, 'function');
-        assert.equal(typeof logic.Logic, 'function');
-        assert.equal(new logic.Logic().twice({base: 'ok'}), 'okok');
-    } finally {
-        await app.close();
-        await rm(folder, {recursive: true, force: true});
-    }
-});
-
-test('neither runtime ships a setup quick-start catalogue', () => {
-    for (const name of ['node', 'bun']) {
-        assert.equal(existsSync(new URL(`../gallery/${name}/catalog.json`, import.meta.url)), false);
-    }
-});
-
-test('stage writes a gallery into a folder of an application with its own prefix', async () => {
-    const folder = await mkdtemp(join(tmpdir(), 'gramlot-stage-'));
-    try {
-        const assets = await stage(folder, [], '/one', '/downloads/gallery.zip', {runtime});
-        const index = readFileSync(join(folder, 'index.js'), 'utf8');
-        assert.ok(index.includes('logoUrl = "/one/assets/branding/svg/gramlot-horizontal-primary.svg"'));
-        assert.match(index, /serverlessDownloadUrl = "\/downloads\/gallery.zip"/);
-        const lesson = readFileSync(join(folder, 'pages/00-html_svg/01-html_basics/01-hello_world.js'), 'utf8');
-        assert.ok(lesson.includes('root.script({src: "/one/gallery/dist/frame.js"})'));
-        // The asset URLs do not carry the prefix: the host adds it.
-        assert.ok(Object.hasOwn(assets, '/gallery/dist/frame.js'));
-        assert.ok(Object.keys(assets).every(url => !url.startsWith('/one/')));
-        await assert.rejects(stage(folder, [], '', null, {runtime: 'deno'}), /Unknown runtime: deno/);
-    } finally {
-        await rm(folder, {recursive: true, force: true});
-    }
+test('the gallery serves real companions and no generated wrapper', async t => {
+    const app = await startSite([{code:'gallery', pages, appClass:galleryApplicationClass(Application)}]);
+    t.after(() => app.close());
+    const path = '03-controllers/01-logic/03-named_logic_aux.js';
+    const response = await fetch(app.url+'/gallery/'+path);
+    assert.match(response.headers.get('content-type'), /javascript/);
+    assert.equal(await response.text(), await readFile(join(pages,path),'utf8'));
+    assert.equal((await fetch(app.url+'/gallery/'+lesson+'_aux.js')).status,404);
+    assert.equal((await fetch(app.url+'/gallery/02-binding/02-editing/03-forms.css')).status,200);
 });

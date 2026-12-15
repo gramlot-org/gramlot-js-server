@@ -1,7 +1,7 @@
 /** Exercise the exported site from disk with networking disabled. */
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-import {readFileSync} from 'node:fs';
+import {existsSync, readFileSync} from 'node:fs';
 import {mkdtemp, rm} from 'node:fs/promises';
 import {createRequire} from 'node:module';
 import {tmpdir} from 'node:os';
@@ -43,7 +43,8 @@ const LOGIC = {
     },
     async c03(page, text) {
         assert.equal(await text('#final'), '80');
-        await page.fill('#price', '120');
+        await page.fill('#price input', '120');
+        await page.locator('#price input').press('Tab');
         await page.waitForFunction(() => document.getElementById('final').textContent === '108');
         assert.equal(await text('#changes'), '1');
     },
@@ -129,7 +130,8 @@ try {
         assert.equal(await page.locator('.gramlot-gallery-frame').count(), 0);
     }, '');
     await check('pages/04-rpc/02-remote_data/01-remote', async page => {
-        await page.selectOption('#record','chair');
+        await page.locator('#record .toggle').click();
+        await page.getByRole('option', {name:'Chair', exact:true}).click();
         await page.waitForFunction(() => document.querySelector('#stock')?.textContent === '12 in stock');
     });
     await check('pages/04-rpc/02-remote_data/01-remote', async page => {
@@ -138,13 +140,16 @@ try {
         assert.equal(await page.evaluate(() => document.querySelector('gramlot-tools-inspector').gramlot === gramlot), true);
     });
     await check('pages/04-rpc/02-remote_data/02-cached_remote', async page => {
-        await page.selectOption('#product','products.chair');
+        await page.locator('#product .toggle').click();
+        await page.getByRole('option', {name:'Chair', exact:true}).click();
         await page.waitForFunction(() => document.querySelector('#rule')?.textContent.includes('assembly'));
-        await page.selectOption('#product','products.lamp');
+        await page.locator('#product .toggle').click();
+        await page.getByRole('option', {name:'Lamp', exact:true}).click();
         await page.waitForFunction(() => document.querySelector('#rule')?.textContent.includes('bulbs'));
     });
     await check('pages/04-rpc/02-remote_data/03-data_remote', async page => {
-        await page.selectOption('#table','drinks');
+        await page.locator('#table .toggle').click();
+        await page.getByRole('option', {name:'Drinks', exact:true}).click();
         await page.waitForFunction(() => document.querySelector('#menu')?.textContent.includes('Water'));
     });
     await check(routes.upload_queue, async page => {
@@ -174,7 +179,15 @@ try {
         assert.equal(await child.locator('.gramlot-gallery-frame').count(), 0);
     });
     console.log('PASS indexes, settings, wrappers, remote data, block upload and nested frames');
-    const keys = Object.keys(routes);
+    // The exported Worker has no database. Check the three PostgreSQL reports
+    // are absent and exercise every other catalogue entry, including local reports.
+    const hosted = ['sales', 'australian_geography', 'australian_timeline']
+        .map(name => 'chart_gallery/85-chart-reports/' + name);
+    for (const route of hosted) {
+        assert.ok(Object.values(routes).includes(route), route);
+        assert.equal(existsSync(join(output, route, 'index.html')), false, route);
+    }
+    const keys = Object.keys(routes).filter(key => !hosted.includes(routes[key]));
     async function verify(key) {
         const {page, errors} = await open(context, address(routes[key]) + '?wrapper=data,gallery');
         assert.equal(await page.locator('.gramlot-gallery-frame').count(), 1, key);

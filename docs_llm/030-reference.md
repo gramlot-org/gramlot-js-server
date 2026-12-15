@@ -16,13 +16,20 @@ host requires Bun`). Both also export `Application`, `Site`, `createApplication`
 `@gramlot/gramlot` is a peer: one copy for adapter and
 pages. `Page`: `@gramlot/gramlot/page`; `GramlotServer`, `GramlotFileServer`:
 `@gramlot/gramlot/server`. No command. Optional peer
-`@gramlot/gramlot-examples` for `startGallery` and `stage` (`src/gallery.mjs`, not exported).
-`stage(folder, catalogs, prefix)` writes one gallery into a folder and returns its assets.
-Optional peer `@asqueel/asqueel-js` for `db/asqueel` → `AsqueelSelect` (Python
-`gramlot_py_server.db.asqueel`), `db/asqueel-relations` → `AsqueelRelations` (endpoint `relation_tree`,
-`static relationRoots`, model of `this.database`), `relationTree`, `relationLevel`, and `gallery/base/asqueel` →
-`openInvoiceSelectors()` (read-only PostgreSQL, PG environment, default database `gramlot_base_asqueel`;
-returns `selectors`, `queries`, `close`).
+`@gramlot/gramlot-examples` provides the `gramlot-gallery` command and the invoice model.
+The command mounts one application per gallery and serves the original files directly.
+The optional peer `@asqueel/asqueel-js` supplies the model queries for `AsqueelDb`.
+Pass the database as the application's `db`. `DbPage` from `@gramlot/gramlot/db` supplies
+`dbSelect` using `table`, `select_qs` or `select_id`. `AsqueelPage` adds the requirement
+`db: ['extended.table']`. `AsqueelRelations` uses that database, `static relationRoots`
+and the `relation_tree` endpoint. `relationTree` and `relationLevel` compose the tree.
+`openInvoiceDatabase()` uses the PostgreSQL environment (default `gramlot_base_asqueel`)
+and requires a read-only connection. The owner calls `await db.close()` on shutdown.
+
+The application exposes `dbCapabilities`, `asyncDb`, `getDb(name)` and `getAsyncDb(name)`.
+Without a database, pages requiring database access are unavailable. Storage nodes support
+`open(mode)` and `asyncOpen(mode)` for incremental reads, writes and close. The static
+export checks the Worker capabilities before including a lesson in the menu or the build.
 
 <a id="gn-130-010"></a>
 

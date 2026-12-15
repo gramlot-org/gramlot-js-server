@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
-import {SqlBuilder} from '@asqueel/asqueel-js';
+import {SqlBuilder, defineModel} from '@asqueel/asqueel-js';
 import {TreeStoreResolver} from '@gramlot/gramlot/page';
-import {AsqueelSelect} from '../src/db/asqueel.mjs';
+import {AsqueelDb, AsqueelPage} from '../src/db/asqueel.mjs';
 import {AsqueelRelations, relationLevel} from '../src/db/asqueel-relations.mjs';
 
 const MODEL = fileURLToPath(import.meta.resolve('@gramlot/gramlot-examples/base/invoice_model.tytx'));
@@ -55,40 +55,101 @@ test('AsqueelRelations reads the source of the model queries of the page', () =>
         static relationRoots = ['invc.customer'];
     }
     const page = Object.create(Page.prototype);
-    page.database = recipe().queries();
+    page.application = {db:new AsqueelDb(recipe().queries())};
     assert.ok(page.relation_tree({table: 'invc.customer', path: '@state'}).getNode('name'));
     Page.relationRoots = 'invc.customer';
     assert.throws(() => page.relation_tree({table: 'invc.customer'}), /relationRoots must be an array/);
 });
 
-test('AsqueelSelect registers model fields and relation paths, and refuses the others', () => {
-    const selectors = new AsqueelSelect(recipe().queries()).register('customers', 'invc.customer',
-        {identifier: 'id', caption: 'account_name', columns: ['suburb', '@state.name'], order_by: ['account_name', 'id']});
-    const customers = selectors.tables.get('customers');
-    assert.deepEqual(customers.columns, ['id', 'account_name', 'suburb', '_state_name']);
-    assert.deepEqual(customers.headers, {id: 'id', account_name: 'Customer', suburb: 'suburb', _state_name: 'State'});
-    assert.equal(customers.identityType, 'str');
-    assert.throws(() => selectors.register('customers', 'invc.customer', {identifier: 'id', caption: 'account_name'}),
-        /already registered/);
-    assert.throws(() => selectors.register('other', 'invc.customer', {identifier: 'id', caption: 'nope'}),
-        /Unknown registered field: nope/);
-    assert.throws(() => selectors.register('other', 'invc.customer', {identifier: 'id', caption: 'account_name',
-        columns: ['@state.nope']}), /Unknown registered field: @state.nope/);
-    assert.throws(() => selectors.register('other', 'invc.customer', {identifier: 'id', caption: 'account_name',
-        order_by: ['suburb']}), /Ordering fields must be exposed/);
-    assert.throws(() => selectors.register('other', 'invc.customer', {identifier: 'id', caption: 'account_name',
-        sqlparams: {selector_x: 1}}), /selector_ parameters are reserved/);
+test('model fields, relations and ordered lookups use bound values', async () => {
+    const calls = [];
+    const db = new AsqueelDb(recipe().queries({async query(sql, params) {
+        calls.push({sql, params});
+        return [{id:1, _state_name:'Capital'}, {id:2, _state_name:null}];
+    }}));
+    assert.equal(db.pkey('invc.state'), 'code');
+    assert.equal(db.capabilities.extended.table, true);
+    assert.equal(db.capabilities.extended.migrate, false);
+    assert.throws(() => db.migrate(), /unsupported/);
+    const query = db.query('invc.customer', ['id','@state.name'],
+        [['state','exact','ACT'],['account_name','istartswith',"A'B"]], ['-id'], 3);
+    assert.deepEqual(query.columns, [
+        {name:'id', dtype:'C', source:'invc.customer.id', name_long:null, name_short:null},
+        {name:'_state_name', dtype:'A', source:'invc.state.name', name_long:'State', name_short:null},
+    ]);
+    assert.equal(calls.length, 0);
+    const rows = await query.fetch();
+    assert.deepEqual(rows, [{id:1, _state_name:'Capital'}, {id:2, _state_name:null}]);
+    assert.match(calls[0].sql,/AS "_state_name"/);
+    assert.match(calls[0].sql,/ORDER BY .* DESC/);
+    assert.match(calls[0].sql,/LIMIT 3/);
+    assert.ok(!calls[0].sql.includes("A'B"));
+    assert.deepEqual(calls[0].params,['ACT',"A'B"]);
+    for (const op of ['contains','icontains','startswith']) {
+        await db.query('invc.customer',['id'],[['account_name',op,'A']]).fetch();
+    }
+    assert.equal(calls.length,4);
 });
 
-test('AsqueelSelect checks a request before it reads the database', async () => {
-    const selectors = new AsqueelSelect(recipe().queries()).register('states', 'invc.state',
-        {identifier: 'code', caption: 'name', columns: ['code'], order_by: ['name']});
-    await assert.rejects(selectors.select({dbtable: 'nope', _querystring: ''}), /Unknown selection table/);
-    await assert.rejects(selectors.select({dbtable: 'states'}), /exactly one of _querystring or _id/);
-    await assert.rejects(selectors.select({dbtable: 'states', _querystring: '', limit: 0}), /limit must be/);
-    await assert.rejects(selectors.select({dbtable: 'states', _querystring: '', caption_field: 'nope'}),
-        /caption_field must name/);
-    await assert.rejects(selectors.select({dbtable: 'states', _querystring: '', state: 'VIC'}),
-        /Unknown selection filter/);
-    await assert.rejects(selectors.select({dbtable: 'states', _id: 7}), /Selection identity/);
+test('an empty result preserves projection order and metadata before and after fetch', async () => {
+    let calls = 0;
+    const db = new AsqueelDb(recipe().queries({async query() {
+        calls++;
+        return [];
+    }}));
+    const query = db.query('invc.customer', ['@state.name','account_name']);
+    const columns = query.columns;
+    assert.deepEqual(columns.map(column => column.name), ['_state_name','account_name']);
+    assert.equal(calls, 0);
+    assert.deepEqual(await query.fetch(), []);
+    assert.equal(calls, 1);
+    assert.deepEqual(query.columns, columns);
+});
+
+test('a hidden result name reuses only a preceding relation without fetching it', async () => {
+    let calls = 0;
+    const db = new AsqueelDb(recipe().queries({async query() {
+        calls++;
+        return [{_state_name:'West', id:1}, {_state_name:null, id:2}];
+    }}));
+    const fields = ['@state.name', 'id', '_state_name'];
+    const query = db.query('invc.customer', fields, [], ['id']);
+    assert.deepEqual(query.columns.map(column => column.name), ['_state_name', 'id']);
+    assert.equal(query.columns[0].source, 'invc.state.name');
+    assert.equal(query.columns[0].name_long, 'State');
+    assert.throws(() => db.query('invc.customer', fields.toReversed()), /column/);
+    assert.throws(() => db.query('invc.customer', ['@state.name', '_unknown']), /column/);
+    assert.equal(calls, 0);
+    assert.deepEqual(await query.fetch(), [{_state_name:'West', id:1}, {_state_name:null, id:2}]);
+    assert.equal(calls, 1);
+});
+
+test('a physical field cannot share a result name with a relation', () => {
+    const model = defineModel(root => {
+        const pkg = root.db({name:'demo', implementation:'sqlite'}).packages()
+            .package({name:'app', sqlschema:'main', sqlprefix:false});
+        const state = pkg.table({name:'state', pkey:'id'});
+        state.column({name:'id', dtype:'I'});
+        state.column({name:'name', dtype:'T'});
+        const city = pkg.table({name:'city', pkey:'id'});
+        city.column({name:'id', dtype:'I'});
+        city.column({name:'state', dtype:'I'}).relation({related_column:'app.state.id'});
+        city.column({name:'_state_name', dtype:'T'});
+    });
+    const db = new AsqueelDb(model.queries());
+    assert.equal(db.query('app.city', ['_state_name']).columns[0].source, 'app.city._state_name');
+    assert.throws(() => db.query('app.city', ['@state.name', '_state_name']), /Ambiguous/);
+    assert.throws(() => db.query('app.city', ['_state_name', '@state.name']), /Ambiguous/);
+});
+
+test('reject invalid fields, ordering and predicates before executing a query', () => {
+    const db = new AsqueelDb(recipe().queries());
+    assert.throws(() => db.query('invc.customer',['absent']),/column/);
+    assert.throws(() => db.query('invc.customer',['@state.name AS label']),/column/);
+    assert.throws(() => db.query('invc.customer',['@state.name','@state.name']),/Ambiguous/);
+    assert.throws(() => db.query('invc.customer',['id','id']),/Ambiguous/);
+    assert.throws(() => db.query('invc.customer',['id'],[],['unknown']),/column/);
+    assert.throws(() => db.query('invc.customer',['id'],[['state','other','X']]),/condition/);
+    assert.throws(() => db.query('invc.customer',['id'],[],[],0),/limit/);
+    assert.deepEqual(AsqueelPage.requires.db,['extended.table']);
 });

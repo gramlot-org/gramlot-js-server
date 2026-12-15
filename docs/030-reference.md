@@ -14,9 +14,9 @@ Block ID: **GN-130-005**.
 | `@gramlot/gramlot-js-server/bun` | `startServer(options)`, `startSite(applications, options)` | Bun, `Bun.serve`; throws `The Bun host requires Bun` elsewhere |
 | `@gramlot/gramlot-js-server/storage` | `Storage`, `StorageNode` | Node.js and Bun |
 | `@gramlot/gramlot-js-server/visual-editor` | `VisualEditorDocuments` | Node.js and Bun |
-| `@gramlot/gramlot-js-server/db/asqueel` | `AsqueelSelect` | Node.js and Bun |
+| `@gramlot/gramlot-js-server/db/asqueel` | `AsqueelDb`, `AsqueelPage` | Node.js and Bun |
 | `@gramlot/gramlot-js-server/db/asqueel-relations` | `AsqueelRelations`, `relationTree`, `relationLevel` | Node.js and Bun |
-| `@gramlot/gramlot-js-server/gallery/base/asqueel` | `openInvoiceSelectors()` | Node.js, PostgreSQL |
+| `@gramlot/gramlot-js-server/gallery/base/asqueel` | `openInvoiceDatabase()` | Node.js, PostgreSQL |
 
 The two host modules also export `Application`, `Site`, `createApplication`,
 `createSite` and `siteApplications` (section 035).
@@ -26,20 +26,20 @@ resolve the same copy of the core, or `instanceof Page` fails
 ([Troubleshooting](040-troubleshooting.md)). The Page base class,
 `GramlotServer` and `GramlotFileServer` are the core's: `@gramlot/gramlot/page` and
 `@gramlot/gramlot/server`. The package installs no command.
-`@gramlot/gramlot-examples` is an optional peer dependency.
-Only `startGallery` and `stage` of `src/gallery.mjs` need it; that module is not in the package `exports`.
-`stage(folder, catalogs, prefix)` writes the pages of a gallery into a folder and returns its assets.
-A host that serves several galleries in one application stages each one with its own prefix.
+`@gramlot/gramlot-examples` provides the `gramlot-gallery` command and the invoice model.
+The command mounts one application per gallery and serves the original files directly.
+The optional peer `@asqueel/asqueel-js` supplies the model queries for `AsqueelDb`.
+Pass the database as the application's `db`. `DbPage` from `@gramlot/gramlot/db` supplies
+`dbSelect` using `table`, `select_qs` or `select_id`. `AsqueelPage` adds the requirement
+`db: ['extended.table']`. `AsqueelRelations` uses that database, `static relationRoots`
+and the `relation_tree` endpoint. `relationTree` and `relationLevel` compose the tree.
+`openInvoiceDatabase()` uses the PostgreSQL environment (default `gramlot_base_asqueel`)
+and requires a read-only connection. The owner calls `await db.close()` on shutdown.
 
-`@asqueel/asqueel-js` is an optional peer dependency. Only the `db` and `gallery/base` modules need it.
-`AsqueelSelect(database)` serves `dbSelect` and `dbComboBox` from the model queries of one Asqueel JS
-database. `register(name, table, options)` declares a selection; `select(parameters)` answers a request.
-The Python counterpart is `gramlot_py_server.db.asqueel`.
-`AsqueelRelations` is a page base with the `relation_tree` endpoint. It shows the columns and the relations of
-the model of `this.database`, from the root tables in `static relationRoots`. `relationTree(parent, options)`
-composes the tree. `openInvoiceSelectors()` opens the invoices database of the galleries read-only. It reads the
-PostgreSQL environment; without `PGDATABASE` it opens `gramlot_base_asqueel`. It returns `selectors`, `queries`
-and `close`.
+The application exposes `dbCapabilities`, `asyncDb`, `getDb(name)` and `getAsyncDb(name)`.
+Without a database, pages requiring database access are unavailable. Storage nodes support
+`open(mode)` and `asyncOpen(mode)` for incremental reads, writes and close. The static
+export checks the Worker capabilities before including a lesson in the menu or the build.
 
 <a id="gn-130-010"></a>
 

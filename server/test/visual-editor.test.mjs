@@ -7,7 +7,9 @@ import {GramlotBuilder} from '@gramlot/gramlot';
 import {toTytx} from '@genrojs/tytx';
 import {readAnswer} from '@gramlot/gramlot/documents';
 import {VisualEditorDocuments} from '../src/visual-editor.mjs';
-import {startGallery} from '../src/gallery.mjs';
+import {GramlotServer} from '@gramlot/gramlot/server';
+import {Page, VisualEditor} from '@gramlot/gramlot/page';
+const {startServer} = await import(globalThis.Bun ? '../src/bun.mjs' : '../src/node.mjs');
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const content = text => `import {Page as BasePage} from '@gramlot/gramlot/page';
@@ -66,14 +68,25 @@ test('concurrent saves have one winner; saving never executes the module; previe
     await assert.rejects(service.preview(new GramlotBuilder().root,{key:'page',revision:saved.revision,data_root:'data'}), /changed/);
 });
 
-// The test stages the whole gallery: under bun test it can exceed the default timeout of 5 s.
-test('configured gallery exposes document commands only on its editor and serves saved preview over RPC', {timeout: 30000}, async t => {
+test('configured page exposes document commands only on its editor and serves saved preview over RPC', {timeout: 30000}, async t => {
     const {file,service} = await fixture(t);
     const document = await service.document('page');
-    const runtime = globalThis.Bun ? 'bun' : 'node';
-    const app = await startGallery({runtime,editorJavaScript:file,remoteEdit:true});
+    class EditorPage extends Page {
+        async main(root) {
+            new VisualEditor(root, {datapath:'__editor', dataRoot:'', codeDocument:await service.document('page')});
+        }
+        editor_document_save(params) { return service.save(params); }
+        editor_document_preview(root, params) { return service.preview(root, params); }
+    }
+    EditorPage.registerEndpoint('editor_document_save');
+    EditorPage.registerSource('editor_document_preview');
+    class EditorServer extends GramlotServer {
+        async resolvePage() { return EditorPage; }
+        async resolveResources() { return {css:[], js:[]}; }
+    }
+    const app = await startServer({server:new EditorServer()});
     t.after(()=>app.close());
-    const opened = await fetch(app.url+'/pages/07-tools/02-visual_source');
+    const opened = await fetch(app.url+'/');
     const cookie = opened.headers.get('set-cookie').split(';',1)[0];
     const html = await opened.text();
     const {config} = JSON.parse(html.match(/new PageBootstrap\((.*)\)\.run\(\)/s)[1]);
@@ -102,6 +115,5 @@ test('configured gallery exposes document commands only on its editor and serves
     assert.match(stale.error.message,/changed on disk/);
     const unknown = await call('data','editor_document_save',{key:'../page.js',content:changed,revision:saved.value.revision});
     assert.match(unknown.error.message,/Unknown/);
-    const ordinary = await import(new URL('file://'+app.pages+'/pages/00-html_svg/01-html_basics/01-hello_world.js'));
-    assert.equal(new ordinary.Page().editor_document_save,undefined);
+    assert.equal(Page.prototype.editor_document_save,undefined);
 });

@@ -16,7 +16,8 @@ if (!playwrightEntry) throw new Error('Usage: verify_package_gallery_browser.mjs
 const pages = join(dirname(fileURLToPath(import.meta.resolve('@gramlot/gramlot-examples/gallery/gallery-page.js'))), '..', 'pages', '04-rpc');
 const cases = [
     {folder: join(pages, '02-remote_data'), name: '01-remote', target: '#details', act: async page => {
-        await page.selectOption('#record', 'desk');
+        await page.locator('#record .toggle').click();
+        await page.getByRole('option', {name:'Desk', exact:true}).click();
         await page.waitForFunction(() => document.querySelector('#name')?.textContent === 'Desk');
     }},
     {folder: join(pages, '01-server_calls'), name: '01-endpoint', target: '#gross', act: async page => {

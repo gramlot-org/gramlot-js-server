@@ -39,7 +39,7 @@ function listen(handler, {hostname, port, onError}) {
             closing = true;
             for (const socket of channels) socket.data.channel.dispose();
             channels.clear();
-            handler.shutdown();
+            await handler.shutdown();
             await server.stop(true);
         },
     };

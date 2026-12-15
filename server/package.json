@@ -20,7 +20,7 @@
   "peerDependencies": {
     "@gramlot/gramlot": "*",
     "@gramlot/gramlot-examples": "*",
-    "@asqueel/asqueel-js": ">=0.10.0 <0.11.0"
+    "@asqueel/asqueel-js": "*"
   },
   "peerDependenciesMeta": {
     "@gramlot/gramlot-examples": {
@@ -34,7 +34,7 @@
     "@genrojs/bag": "*",
     "@genrojs/tytx": "*",
     "@gramlot/gramlot-examples": "*",
-    "@asqueel/asqueel-js": ">=0.10.0 <0.11.0"
+    "@asqueel/asqueel-js": "*"
   },
   "exports": {
     "./node": "./src/node.mjs",

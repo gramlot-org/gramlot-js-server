@@ -63,7 +63,7 @@ async function listen(handler, {hostname, port, onError}) {
             for (const socket of pending) socket.destroy();
             for (const client of sockets.clients) client.terminate();
             await new Promise(resolve => sockets.close(resolve));
-            handler.shutdown();
+            await handler.shutdown();
             await new Promise((resolve, reject) => {
                 server.close(error => error ? reject(error) : resolve());
                 server.closeAllConnections();
