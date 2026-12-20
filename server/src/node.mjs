@@ -2,13 +2,34 @@
 import {WebSocketServer} from 'ws';
 import {authorize, connect, enableChannels} from './store-channel.mjs';
 import {createServer} from 'node:http';
+import {isIP} from 'node:net';
 import {Readable} from 'node:stream';
 import {Application, Site, createApplication, createSite, siteApplications} from './application.mjs';
 
 export {Application, Site, createApplication, createSite, siteApplications};
 
+// Only the immediate TCP peer can attest to the external scheme.
+// Host and Origin must still be the original browser values.
+function upgradeOrigin(request, trustedProxy) {
+    let scheme = 'http';
+    if (trustedProxy !== undefined && request.socket.remoteAddress === trustedProxy) {
+        const values = request.headersDistinct['x-forwarded-proto'];
+        if (values !== undefined) {
+            if (values.length !== 1 || !['http', 'https'].includes(values[0])) {
+                throw new Error('Invalid forwarded protocol');
+            }
+            scheme = values[0];
+        }
+    }
+    return new URL(scheme + '://' + request.headers.host).origin;
+}
+
 /** Serve `handler` (an `Application` or a `Site`) with `node:http`. */
 async function listen(handler, {hostname, port, onError}) {
+    const trustedProxy = process.env.GRAMLOT_TRUSTED_PROXY;
+    if (trustedProxy !== undefined && !isIP(trustedProxy)) {
+        throw new TypeError('GRAMLOT_TRUSTED_PROXY must be a single IP address');
+    }
     const server = createServer(async (incoming, outgoing) => {
         try {
             const init = {method: incoming.method, headers: incoming.headers};
@@ -35,7 +56,7 @@ async function listen(handler, {hostname, port, onError}) {
         if (closing) return socket.destroy();
         pending.add(socket);
         try {
-            const origin = new URL('http://' + incoming.headers.host).origin;
+            const origin = upgradeOrigin(incoming, trustedProxy);
             const url = new URL(incoming.url, origin);
             if (url.origin !== origin) throw new Error('Invalid upgrade origin');
             const context = await authorize(handler, new Request(url, {headers:incoming.headers, method:incoming.method}));

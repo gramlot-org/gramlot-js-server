@@ -45,6 +45,9 @@ test('store upgrades require the origin, owner and mounted route of the page', {
     const other = await open(app);
     const denied = [
         () => socketFor(app, first, {Origin:'http://other.invalid'}),
+        () => socketFor(app, first, {Origin:app.url.replace('http:', 'https:'), 'X-Forwarded-Proto':'https'}),
+        () => socketFor(app, first, {Origin:'https://other.invalid', 'X-Forwarded-Proto':'https',
+            'X-Forwarded-Host':'other.invalid', Forwarded:'host=other.invalid;proto=https'}),
         () => socketFor(app, first, {Cookie:other.cookie}),
         () => new WebSocket(app.url.replace('http:', 'ws:') + '/gramlot/store?pageId=' + first.id,
             {headers:{Origin:app.url,Cookie:first.cookie}}),
@@ -81,7 +84,10 @@ test('closing the server releases an attached family authenticated by ownerForRe
     assert.equal(server.pages.size, 0);
 });
 test('the store channel multiplexes binders, RPC and owned page publications until detach or close', {timeout:15000}, async t => {
-    const server = new Server();
+    class TerminalServer extends Server {
+        get capabilities() { return []; }
+    }
+    const server = new TerminalServer();
     const app = await startServer({server, mountPath:'/app'});
     t.after(() => app.close());
     const first = await open(app);
@@ -143,10 +149,7 @@ test('routing retains typed envelope values and the exact Bag blocks', () => {
 });
 
 test('a mounted site reconnects a store and can reuse its binder ID', {timeout:15000}, async t => {
-    class Reconnecting extends Server {
-        get capabilities() { return ['pageStoreReconnect']; }
-    }
-    const server = new Reconnecting();
+    const server = new Server();
     const app = await startSite([{code:'app', server}, {code:'root', mount:'', server:new Server()}]);
     t.after(() => app.close());
     const page = await open(app);
@@ -163,4 +166,53 @@ test('a mounted site reconnects a store and can reuse its binder ID', {timeout:1
         for (let i=0; i<100 && record.send; i++) await new Promise(resolve => setTimeout(resolve, 10));
         assert.equal(record.send, undefined);
     }
+});
+
+test('Node trusts one forwarded scheme only from the configured socket peer',
+    {skip:!!globalThis.Bun, timeout:15000}, async t => {
+    const previous = process.env.GRAMLOT_TRUSTED_PROXY;
+    async function listenWith(proxy) {
+        try {
+            if (proxy === undefined) delete process.env.GRAMLOT_TRUSTED_PROXY;
+            else process.env.GRAMLOT_TRUSTED_PROXY = proxy;
+            const app = await startSite([{code:'app', server:new Server()}]);
+            t.after(() => app.close());
+            return app;
+        } finally {
+            if (previous === undefined) delete process.env.GRAMLOT_TRUSTED_PROXY;
+            else process.env.GRAMLOT_TRUSTED_PROXY = previous;
+        }
+    }
+    for (const proxy of ['localhost', '127.0.0.1,10.0.0.1', '127.0.0.0/8', '']) {
+        await assert.rejects(listenWith(proxy), /GRAMLOT_TRUSTED_PROXY/);
+    }
+    const forwarded = {'X-Forwarded-Proto':'https'};
+    async function denied(app, page, headers) {
+        const ws = socketFor(app, page, headers);
+        await assert.rejects(once(ws, 'open'), /403/);
+    }
+    for (const proxy of [undefined, '192.0.2.1']) {
+        const app = await listenWith(proxy);
+        const page = await open(app);
+        await denied(app, page, {...forwarded, Origin:app.url.replace('http:', 'https:'),
+            'X-Forwarded-For':'192.0.2.1', 'X-Real-IP':'192.0.2.1'});
+    }
+    const app = await listenWith('127.0.0.1');
+    const page = await open(app);
+    const Origin = app.url.replace('http:', 'https:');
+    await denied(app, page, {Origin});
+    await denied(app, page, forwarded); // Old proxy rewrites Origin to HTTP.
+    await denied(app, page, {...forwarded, Origin:'https://other.invalid', 'X-Forwarded-Host':'other.invalid'});
+    await denied(app, page, {...forwarded, Origin, Cookie:(await open(app)).cookie});
+    for (const scheme of ['http', 'https,http', 'wss', ['https','https']]) {
+        await denied(app, page, {Origin, 'X-Forwarded-Proto':scheme});
+    }
+    const socket = socketFor(app, page, {...forwarded, Origin});
+    await once(socket, 'open');
+    const reply = once(socket, 'message');
+    socket.send(toTytx({pageId:page.id, op:'subscribe', binderId:'qty', path:'quantity'}));
+    assert.equal(fromTytx((await reply)[0].toString()).value, 2);
+    const closed = once(socket, 'close');
+    socket.close();
+    await closed;
 });

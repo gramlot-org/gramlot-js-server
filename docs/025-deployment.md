@@ -8,6 +8,21 @@ Document ID: **GN-125**. [Concise mirror](../docs_llm/025-deployment.md).
 
 Block ID: **GN-125-005**.
 
+For Node behind a TLS terminator, set `GRAMLOT_TRUSTED_PROXY` before
+starting the listener. Set it to the exact IP address of the immediate
+TCP peer as Node sees it, for example `127.0.0.1` for a local nginx proxy.
+An invalid IP prevents startup. Leave it unset for direct HTTP.
+Restrict backend access to the trusted proxy. Every process connecting
+from that address shares its trust.
+
+For WebSocket upgrades only, Node accepts one `X-Forwarded-Proto` value
+(`http` or `https`) from that peer. The proxy must overwrite the header,
+preserve the public Host including any non-default port, and pass the
+browser Origin unchanged. Remove any HTTP Origin rewrite in the same
+rollout. Keep the public host allowlist. Missing or untrusted forwarding
+information leaves the request on HTTP. The exact Origin and page owner
+checks still apply. Bun is unchanged.
+
 The adapter listens on one address and serves its pages under the prefix
 `mountPath`: the bootstrap URLs sent to the browser carry it, and the adapter
 removes it from each request path. A front server forwards the path unchanged.
@@ -21,7 +36,15 @@ nginx location for that server:
 ```nginx
 location /app/ {
     proxy_pass http://127.0.0.1:8080;
-    proxy_set_header Host $host;
+    proxy_set_header Host $http_host;
+}
+location = /app/gramlot/store {
+    proxy_pass http://127.0.0.1:8080;
+    proxy_http_version 1.1;
+    proxy_set_header Host $http_host;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+    proxy_set_header X-Forwarded-Proto $scheme;
 }
 ```
 

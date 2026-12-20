@@ -98,13 +98,18 @@ try {
     assert.equal(await page.locator('#gallery-search-button').count(), 0);
     const settings = page.locator('#multiframe-settings-button');
     await settings.click();
-    await page.locator('#gallery-label-position').waitFor();
+    await page.getByRole('treeitem', {name:/Appearance$/}).waitFor();
     await page.locator('#gallery-touch-mode').waitFor();
     await settings.click();
     const index = page.frames().find(f => f.url() === address('pages'));
+    assert.ok(await index.evaluate(() => [...document.styleSheets].some(sheet =>
+        sheet.href?.endsWith('/gallery/tree-inset.css'))));
     await index.evaluate(url => gramlot.publish('galleryOpen', {url}), routes.c03.slice(6) + '/index.html?wrapper=data,gallery');
     const example = await frame(base, '03-named_logic/index.html');
     await example.locator('#final').waitFor();
+    for (const name of ['gallery.css', 'tree-inset.css']) {
+        await example.locator(`link[href$="/gallery/${name}"]`).first().waitFor({state:'attached'});
+    }
     assert.equal(await example.locator('#final').textContent(), '80');
     await page.evaluate(() => gramlot.data.setItem('multiframe.theme', 'dark'));
     await example.locator('html[data-theme="dark"]').waitFor({state:'attached'});
@@ -192,8 +197,9 @@ try {
         const {page, errors} = await open(context, address(routes[key]) + '?wrapper=data,gallery');
         assert.equal(await page.locator('.gramlot-gallery-frame').count(), 1, key);
         assert.ok(await page.evaluate(() => gramlot.data.getItem('_gramlot.gallery.javascript').length > 0), key);
-        await page.getByRole('tab', {name:'Explanation', exact:true}).first().click();
-        await page.locator('.gallery-explanation').first().waitFor();
+        await page.getByRole('tab', {name:'Description', exact:true}).first().click();
+        await page.locator('.example-page:visible').first().waitFor();
+        assert.ok((await page.locator('.example-page:visible').first().innerText()).trim(), key);
         await page.getByRole('tab', {name:'Code', exact:true}).first().click();
         await page.locator('gramlot-code-mirror:visible').first().waitFor();
         await page.getByRole('tab', {name:'Example', exact:true}).first().click();

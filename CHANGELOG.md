@@ -8,6 +8,18 @@ are described in `.github/release-notes/`.
 
 ## [Unreleased]
 
+## [0.6.3] — 2026-12-20
+
+### Fixed
+
+- Support PageStore WebSocket upgrades behind a TLS-terminating proxy
+  on Node (#45). Set `GRAMLOT_TRUSTED_PROXY` to the immediate proxy address.
+  Keep the original browser Origin and have the proxy overwrite
+  `X-Forwarded-Proto`. Direct connections retain the origin check.
+- Include the Gallery and tree styles in static exports made with
+  Gramlot Examples 0.6.3. Rebuild the complete directory to update an
+  existing offline copy.
+
 ## [0.6.1] — 2026-12-15
 
 ### Changed
