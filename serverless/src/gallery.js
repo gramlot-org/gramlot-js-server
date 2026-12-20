@@ -97,6 +97,7 @@ async function stageGallery({gallery, stage, pages, route, catalogs, model, titl
     await writeFile(index, `import {Bag} from '@gramlot/gramlot/page';
 import {GalleryIndexPage} from ${quote(join(gallery, 'gallery-index-page.js'))};
 export class Page extends GalleryIndexPage {
+    static css = ['/gallery/tree-inset.css', ...GalleryIndexPage.css];
     static title = ${quote(title)};
     static navigation = Bag.fromTytx(${quote(navigation.toTytx())});
     static indexUrl = ${quote(url('00-index'))};
@@ -137,7 +138,7 @@ export class Page extends ${plain ? 'embeddedLesson(Example)' : 'Example'} {
     static lesson = ${quote(resources)};
     ${Page.galleryTarget ? 'static galleryHref = ' + quote(posix.relative(target,
         (Page.galleryTarget === 'gallery' ? 'pages' : Page.galleryTarget) + '/index.html')) + ';' : ''}
-    static css = ['/gallery/gallery_page.css', ...Example.css];
+    static css = ['/gallery/tree-inset.css', '/gallery/gallery.css', ...Example.css];
     ${urls ? 'static galleryUrls = ' + quote(urls) + ';' : ''}
 }
 `);
@@ -186,7 +187,9 @@ export class Page extends GalleryStart {
         const assets = Object.entries(base.assets)
             .filter(([url]) => url.startsWith('/gramlot/collections/') || url.startsWith('/assets/branding/'))
             .map(([url, {file}]) => ({source:file, target:url.slice(1)}));
-        assets.push({source:join(gallery,'gallery_page.css'), target:'gallery/gallery_page.css'});
+        for (const name of ['gallery.css', 'tree-inset.css']) {
+            assets.push({source:join(gallery, name), target:'gallery/' + name});
+        }
         return await buildDirectory({pages, output, assets, collections:base.collections});
     } finally {
         await rm(stage, {recursive:true, force:true});

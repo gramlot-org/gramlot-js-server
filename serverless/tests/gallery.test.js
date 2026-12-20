@@ -48,7 +48,7 @@ test('each offline lesson owns its data and code, while the index contains only 
     const manifest = JSON.parse(await readFile(join(output, 'app.webmanifest'), 'utf8'));
     assert.equal(manifest.start_url, './');
     assert.equal(manifest.icons[0].src, './assets/branding/app-icon.png');
-    for (const path of ['index.html','assets/branding/app-icon.png','gallery/gallery_page.css',
+    for (const path of ['index.html','assets/branding/app-icon.png','gallery/gallery.css','gallery/tree-inset.css',
         'themes/gramlot-base/theme.css','pages/serverless_pages/02_registration/index.html',
         'assets/styles/pages/serverless_pages/02_registration.css','pages/00-html_svg/06-nested/01-child/index.html']) {
         assert.ok((await stat(join(output, path))).isFile(), path);

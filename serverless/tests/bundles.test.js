@@ -135,7 +135,7 @@ test('the theme of the page comes first: the base theme, css_theme, none, and th
     const themed = (css, css_theme) => class { static css = css; static css_theme = css_theme; };
     const collections = collectionStylesheets(class {}).map(({file}) => file);
     assert.deepEqual(await inlineStylesheets(file, themed(['/a.css'])), [theme('gramlot-base'), ...collections, join(path, 'a.css')]);
-    assert.deepEqual(await inlineStylesheets(file, themed(['/a.css'], 'mimi')), [theme('mimi'), ...collections, join(path, 'a.css')]);
+    assert.deepEqual(await inlineStylesheets(file, themed(['/a.css'], 'gramlot-index')), [theme('gramlot-index'), ...collections, join(path, 'a.css')]);
     assert.deepEqual(await inlineStylesheets(file, themed(['/a.css'], false)), [...collections, join(path, 'a.css')]);
     assert.deepEqual(await inlineStylesheets(file, themed(['/themes/gramlot-base/theme.css', '/a.css'])),
         [...collections, theme('gramlot-base'), join(path, 'a.css')]);
