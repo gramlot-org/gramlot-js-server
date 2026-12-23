@@ -37,6 +37,7 @@
     "@asqueel/asqueel-js": "*"
   },
   "exports": {
+    "./resources/localization/localization.jsonl": "./src/resources/localization/localization.jsonl",
     "./node": "./src/node.mjs",
     "./bun": "./src/bun.mjs",
     "./storage": "./src/storage.mjs",
