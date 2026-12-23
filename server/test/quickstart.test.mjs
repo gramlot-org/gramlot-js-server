@@ -23,7 +23,7 @@ test('quick start: the Hello page opens, its Source binds the field and the form
             assert.equal(response.status,200,collection.name);
         }
         assert.deepEqual({...resources,collections:[]}, {collections: [], css: ['/themes/gramlot-base/theme.css',
-            ...new GramlotServer().collections.flatMap(({css}) => css ?? []), '/index.css'], js: [{url: '/index_aux.js', group: null}]});
+            ...new GramlotServer().collections.flatMap(({css}) => css ?? []), '/index.css'], js: [{url: '/index_aux.js?v=9d7a6fe8cf8b31bd', group: null}]});
         const cookie = opened.headers.getSetCookie()[0].split(';')[0];
         const main = await fetch(app.url + config.rpcUrl, {method: 'POST', headers: {'content-type': 'application/json', cookie},
             body: toTytx({id: 'r1', pageId: config.pageId, contentType: 'source', name: 'main', params: {}})});
