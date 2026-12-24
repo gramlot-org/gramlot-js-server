@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto';
 import {Bag} from '@gramlot/gramlot/page';
-import {fieldcell,measurePath} from './asqueel-relations.mjs';
+import {columnPath,fieldcell,measurePath} from './asqueel-relations.mjs';
 
 const identifier = /^[a-zA-Z_]\w*$/;
 const normalize = type => ({A:'T',C:'T',I:'L'}[type] ?? type);
@@ -88,6 +88,9 @@ export class Projection {
             this.cells.set(field,{field,name:cell?.name??field,dtype:normalize(cell?.dtype??'T')});
         }
     }
+    get totalFields(){
+        return new Set([...this.cells.values()].filter(c=>['I','L','N','R','F'].includes(c.dtype)).map(c=>c.field));
+    }
     get fields(){return [...this.spec.fields,...this.extra.keys()];}
     get query(){
         const parts=[this.spec.columns], sqlparams={};
@@ -102,6 +105,7 @@ export class Projection {
         if (target!=null&&!this.visible.includes(target)) throw Error('The destination column is no longer visible.');
         const next=Object.create(Projection.prototype);
         Object.assign(next,this,{cells:new Map(this.cells),extra:new Map(this.extra),paths:new Map(this.paths),visible:[...this.visible]});
+        if (placement!=='remove') field=columnPath(this.source,this.spec.table,field);
         if (operations!=null && placement!=='remove') {
             const item=measure(this.source,this.spec.table,field,operations,separator);
             field=item.field;

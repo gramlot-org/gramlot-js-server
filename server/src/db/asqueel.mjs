@@ -1,10 +1,7 @@
 /** The base query contract and Asqueel table access (GC-000 §§11.157, 11.165). */
-import {DbPage} from '@gramlot/gramlot/db';
 import {UnsupportedDb, dbCapabilities} from '@gramlot/gramlot/page';
 
-export class AsqueelPage extends DbPage {
-    static requires = {db:['extended.table']};
-}
+export {AsqueelPage} from './asqueel-page.mjs';
 
 const FIELD = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const TABLE = /^[A-Za-z_][A-Za-z0-9_]*\.[A-Za-z_][A-Za-z0-9_]*$/;

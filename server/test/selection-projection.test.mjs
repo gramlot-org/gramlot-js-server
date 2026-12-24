@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {defineModel} from '@asqueel/asqueel-js';
+import {relationLevel} from '../src/db/asqueel-relations.mjs';
 import {Projection, totalsProjection} from '../src/db/selection-projection.mjs';
 import {VirtualSelectionStore} from '../src/db/virtual-selection.mjs';
 
@@ -25,10 +26,10 @@ const add=(field,operations)=>({field,operations,placement:'after'});
 const path='@invoice_id.@invc_invoice_row_invoice_id.';
 
 test('key reuses its existing caption and removed fields stay projected',()=>{
-    const p=new Projection(spec,source).change(add('invoice_id'));
+    const p=new Projection(spec,source).change(add('@invoice_id'));
     assert.equal(p.cells.get('invoice_id').field_getter,'title');
     assert.equal(p.extra.size,1);
-    const q=p.change({field:'invoice_id',placement:'remove'}).change(add('invoice_id'));
+    const q=p.change({field:'invoice_id',placement:'remove'}).change(add('@invoice_id'));
     assert.deepEqual(q.query,p.query);
     assert.deepEqual(q.visible,p.visible);
 });
@@ -80,4 +81,9 @@ test('only a new expression replaces the cache and a failed fetch retains the wo
     assert.equal(replies[0].pageId,'page');
     assert.equal(replies[0].topic,'selection_column_error');
     s.close();
+});
+
+test('the resolver supplies each inverse edge to the Grid aggregate prompt',()=>{
+    const rows=relationLevel(source,[spec.table],{table:spec.table,path:path+'@taxes'});
+    assert.equal(rows.getNode('note').attr.many_path,'invc_invoice_row_invoice_id.taxes');
 });

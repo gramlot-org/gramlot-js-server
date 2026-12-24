@@ -2,7 +2,7 @@
  * The reference is gramlot-rust-server/src/asqueel_relations.rs (`relation_level`) with `relation_tree` of
  * src/tree_store.rs. The Python counterpart is gramlot_py_server/asqueel_relations.py, which also shows
  * virtual columns, composites and column groups: the invoice model has none of them. */
-import {AsqueelPage} from './asqueel.mjs';
+import {AsqueelPage} from './asqueel-page.mjs';
 import {Bag, TreeStoreResolver} from '@gramlot/gramlot/page';
 
 // The source is a SqlSourceBag of Asqueel JS: its Bag class can come from another copy of @genrojs/bag.
@@ -91,11 +91,11 @@ function columnAttrs(column) {
 
 class Level {
     constructor({source, rootCaption, path, captions, visited}) {
-        Object.assign(this, {source, rootCaption, path, captions, visited});
+        Object.assign(this, {source, rootCaption, path, captions, visited, many:[]});
     }
 
     item(bag, label, itemCaption, dtype, value, attrs) {
-        bag.setItem(label, value, {...attrs, caption: itemCaption,
+        bag.setItem(label, value, {...attrs, ...(this.many.length?{many_path:this.many.join('.')} : {}), caption: itemCaption,
             fullcaption: [...this.captions, itemCaption].join('.'),
             fieldpath: this.path ? `${this.path}.${label}` : label,
             root_table_caption: this.rootCaption, dtype, badge: dtype});
@@ -127,6 +127,7 @@ export function relationLevel(source, roots, request) {
         for (const step of path.split('.')) {
             const edge = edges(source, current).find(item => item.label === step);
             if (!edge) throw new Error('Unknown relation path');
+            if (edge.mode === 'M') level.many.push(step.slice(1));
             current = edge.destination;
             tables.push(current.replaceAll('.', '_'));
             level.visited.add(current);
@@ -244,4 +245,18 @@ export function measurePath(source, table, field) {
     const column = members(tableNode(source, table), 'columns').find(c => c.label === leaf);
     if (!column) throw Error('Unknown aggregate field');
     return {scopes:scopes.reverse(), dtype:text(column,'dtype'), expression:path.length ? [...path,leaf].join('.') : '$'+leaf};
+}
+
+export function columnPath(source, table, path) {
+    const steps=path.split('.');
+    const last=steps.pop();
+    if (!last.startsWith('@')) return path;
+    for (const step of steps) {
+        const edge=edges(source,table).find(e=>e.label===step);
+        if (!edge) throw Error('Unknown relation');
+        table=edge.destination;
+    }
+    const links=edges(source,table).filter(e=>e.label===last && e.mode==='O');
+    if (links.length!==1) throw Error('Expected a to-one relation');
+    return [...steps,links[0].column.label].join('.');
 }

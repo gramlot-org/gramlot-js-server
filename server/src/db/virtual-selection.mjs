@@ -104,7 +104,7 @@ export class VirtualSelectionStore extends BasePageStore {
             const result={request};
             try {
                 if(!this.cached||revision!==this.revision||this.reprojected)throw Error('Selection changed');
-                const {columns,sqlparams,size}=totalsProjection(plan,new Set(this.projection.fields));
+                const {columns,sqlparams,size}=totalsProjection(plan,this.projection.totalFields);
                 const filter=this.report?.selected.length?this.report.filter(this.report.selected):{};
                 const cache=this.table.cached(this.owner+':rows',this.adapter);
                 const [row]=await cache.query({...filter,columns,sqlparams:{...filter.sqlparams,...sqlparams}}).fetch();
