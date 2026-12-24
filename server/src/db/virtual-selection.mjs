@@ -1,3 +1,4 @@
+import {Projection,totalsProjection} from './selection-projection.mjs';
 import {GroupReport} from './group-report.mjs';
 import {Bag,createDecimal,PageStore as BasePageStore} from '@gramlot/gramlot/page';
 
@@ -10,6 +11,7 @@ function initialGroupStructure(){
 
 export class VirtualSelectionStore extends BasePageStore {
     static threshold=100;
+    static groupBy=null;
     static numeric=[];
     static decimal=[];
 
@@ -21,6 +23,7 @@ export class VirtualSelectionStore extends BasePageStore {
         this.data.setItem('selection_groups',new Bag());
         this.pending=Promise.resolve();this.data.setItem('selection_ready',true);this.data.setItem('selection_window',new Bag());
         if(groupBy)root.dataController({func:'selection_branch',subscribe_selection_branch:true});
+        for(const func of ['selection_column','selection_totals']) root.dataController({func,['subscribe_'+func]:true});
         root.dataController({func:'selection_request',subscribe_selection_request:true});
     }
     selection_request(node,request) {
@@ -65,28 +68,86 @@ export class VirtualSelectionStore extends BasePageStore {
             }
         });
     }
+    selection_column(node,request) {
+        this.pending=this.pending.then(async()=>{
+            if(this.closed)return;
+            let next;
+            try {
+                next=this.projection.change(request);
+                if(next.extra.size!==this.projection.extra.size) {
+                    const query=this.table.query({...next.query,order_by:this.constructor.orderBy,limit:Number(this.limit)});
+                    if(this.cached) {
+                        await query.fetch({destinationName:this.owner+':rows',cacheAdapter:this.adapter});
+                        this.reprojected=true;
+                        if(this.report)this.report.branchTotal=null;
+                    } else {
+                        this.records=await query.fetch();
+                        this.resident=null;
+                    }
+                    if(this.closed)return;
+                    this.data.setItem('selection_window',new Bag({branch_revision:++this.revision}));
+                }
+                if(this.closed)return;
+                this.projection=next;
+                this.data.setItem('selection_structure',next.structure());
+            } catch(error) {
+                if(this.closed)return;
+                await this.publish('selection_column_error',{field:request.caption??request.field,
+                    reason:next?'The database could not compute this field for the current selection.':error.message},
+                    {pageId:request._subscription_metadata.pageId});
+            }
+        });
+    }
+    selection_totals(node,{request,revision,plan,_subscription_metadata}) {
+        this.pending=this.pending.then(async()=>{
+            if(this.closed)return;
+            const result={request};
+            try {
+                if(!this.cached||revision!==this.revision||this.reprojected)throw Error('Selection changed');
+                const {columns,sqlparams,size}=totalsProjection(plan,this.projection.totalFields);
+                const filter=this.report?.selected.length?this.report.filter(this.report.selected):{};
+                const cache=this.table.cached(this.owner+':rows',this.adapter);
+                const [row]=await cache.query({...filter,columns,sqlparams:{...filter.sqlparams,...sqlparams}}).fetch();
+                result.values=Array.from({length:size},(_,i)=>{
+                    const value=row['grid_sum_'+i];
+                    return value==null?null:createDecimal(String(value));
+                });
+            } catch { result.error='Cannot compute totals on this selection.'; }
+            if(!this.closed)await this.publish('selection_totals_result',result,{pageId:_subscription_metadata.pageId});
+        });
+    }
     async connect() {
         if(this.cachedQueries)return;
         const {adapter,queries}=await this.application[this.constructor.database].openCachedSelection();
         this.adapter=adapter;
         this.cachedQueries=queries;
         this.table=queries.table(this.constructor.table);
+        this.projection=new Projection(this.constructor,queries.model.builder.source);
+        this.data.setItem('selection_structure',this.projection.structure());
     }
     async window({request_id,limit,seed,sorted_by,start,count,refresh=false}) {
-        const {limits,fields,columns,orderBy,groupBy,numeric,decimal}=this.constructor;
+        const {limits,orderBy,groupBy}=this.constructor;
         if(!limits.includes(limit)||!Number.isSafeInteger(start)||start<0||!Number.isSafeInteger(count)||count<1||count>1000||typeof refresh!=='boolean'||typeof seed!=='string'||typeof sorted_by!=='string')throw new Error('Invalid selection request');
-        const seen=new Set(),criteria=sorted_by?sorted_by.split(',').map(p=>{const [field,direction,...rest]=p.split(':');if(rest.length||!fields.includes(field)||!['a','d'].includes(direction)||seen.has(field))throw new Error('Invalid sort column');seen.add(field);return [field,direction];}):[];
-        await this.connect();const changed=refresh||limit!==this.limit;
+        await this.connect();
+        const {fields,extra,cells}=this.projection;
+        const numeric=[...this.constructor.numeric], decimal=[...this.constructor.decimal];
+        for(const [key,item] of extra){
+            if(['L','N','R'].includes(item.dtype))numeric.push(key);
+            if(item.dtype==='N')decimal.push(key);
+        }
+        const seen=new Set(),criteria=sorted_by?sorted_by.split(',').map(p=>{const [field,direction,...rest]=p.split(':');if(rest.length||!fields.includes(field)||!['a','d'].includes(direction)||seen.has(field))throw new Error('Invalid sort column');seen.add(field);return [cells.get(field)?.field_getter??field,direction];}):[];
+        const changed=refresh||limit!==this.limit;
         if(changed){let tick=performance.now();const selected=Math.min(Number(limit),await this.table.query().count());this.timings={count_ms:performance.now()-tick,materialize_ms:0,search_ms:0,sort_ms:0};
-            const query=this.table.query({columns,order_by:orderBy,limit:Number(limit)});tick=performance.now();
+            const query=this.table.query({...this.projection.query,order_by:orderBy,limit:Number(limit)});tick=performance.now();
             if(selected>this.threshold){this.total=await query.fetch({destinationName:this.owner+':rows',cacheAdapter:this.adapter});this.timings.materialize_ms=performance.now()-tick;this.cached=true;this.records=null;}
             else {if(this.cached)await this.cachedQueries.cleanupCachedTables(this.owner,this.adapter);this.cached=false;this.records=await query.fetch();this.total=this.records.length;}
             this.limit=limit;this.revision++;
         }
-        const criteriaChanged=changed||seed!==this.seed||sorted_by!==this.sort;let records,window_ms=0;
+        const rebuild=changed||this.reprojected;
+        const criteriaChanged=changed||!this.cached&&!this.resident||seed!==this.seed||sorted_by!==this.sort;let records,window_ms=0;
         if(this.cached){const cache=this.table.cached(this.owner+':rows',this.adapter);
-            if(changed||sorted_by!==this.sort){const tick=performance.now();await cache.sort(criteria.map(([f,d])=>'"'+f+'" '+(d==='a'?'ASC':'DESC')).join(', ')||null);this.timings.sort_ms=performance.now()-tick;}
-            if(changed||seed!==this.seed){const tick=performance.now();this.total=this.baseTotal=await cache.search(seed.trim()||null);this.timings.search_ms=performance.now()-tick;}
+            if(rebuild||sorted_by!==this.sort){const tick=performance.now();await cache.sort(criteria.map(([f,d])=>'"'+f+'" '+(d==='a'?'ASC':'DESC')).join(', ')||null);this.timings.sort_ms=performance.now()-tick;}
+            if(rebuild||seed!==this.seed){const tick=performance.now();this.total=this.baseTotal=await cache.search(seed.trim()||null);this.timings.search_ms=performance.now()-tick;}
             if(groupBy&&(changed||seed!==this.seed)){
                 const old=this.report;
                 const plan=old?.plan??[{field:groupBy,mode:'break',caption:groupBy}];
@@ -125,9 +186,10 @@ export class VirtualSelectionStore extends BasePageStore {
             result.forEach(({dimension,nrows},index)=>groups.setItem('g'+index,null,{dimension,nrows:Number(nrows)}));
             if(!this.closed)this.data.setItem('selection_groups',groups);
         }
+        this.reprojected=false;
         if(criteriaChanged&&!changed)this.revision++;this.seed=seed;this.sort=sorted_by;
         const rows=new Bag();records.forEach((record,i)=>{const attrs=Object.fromEntries(fields.map(f=>[f,record[f]]));for(const f of numeric)if(attrs[f]!==null&&!decimal.includes(f))attrs[f]=Number(attrs[f]);for(const f of decimal)if(attrs[f]!==null)attrs[f]=createDecimal(String(attrs[f]));rows.setItem('r'+(start+i),null,attrs);});
-        return new Bag({request_id,rows,window:{start,total:this.total,revision:this.revision,sortedBy:sorted_by},mode:this.cached?'cachedFetch':'resident',threshold:this.threshold,window_ms,...this.timings});
+        return new Bag({request_id,rows,window:{start,total:this.total,revision:this.revision,sortedBy:sorted_by,sum_columns:this.cached},mode:this.cached?'cachedFetch':'resident',threshold:this.threshold,window_ms,...this.timings});
     }
     close() {
         if(this.closed)return;
