@@ -8,6 +8,13 @@ are described in `.github/release-notes/`.
 
 ## [Unreleased]
 
+## [0.7.0] — 2026-12-24
+
+### Added
+
+- Support Asqueel selection projections, aggregates over related rows and totals.
+- Resolve field metadata and reuse selections across flat and grouped grids.
+
 ## [0.6.3] — 2026-12-20
 
 ### Fixed

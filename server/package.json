@@ -1,6 +1,6 @@
 {
   "name": "@gramlot/gramlot-js-server",
-  "version": "0.6.3",
+  "version": "0.7.0",
   "description": "Node.js and Bun host adapter for Gramlot JavaScript pages",
   "license": "Apache-2.0",
   "repository": {
@@ -11,8 +11,8 @@
   "homepage": "https://gramlot-js-server.readthedocs.io/",
   "type": "module",
   "scripts": {
-    "test": "node --test test/server.test.mjs test/quickstart.test.mjs test/gallery.test.mjs test/collection-resources.test.mjs test/visual-editor.test.mjs test/storage.test.mjs test/site.test.mjs test/asqueel.test.mjs test/store-channel.test.mjs",
-    "test:coverage": "mkdir -p coverage && node --test --experimental-test-coverage --test-coverage-include='src/**' --test-reporter=lcov --test-reporter-destination=coverage/lcov.info --test-reporter=spec --test-reporter-destination=stdout test/server.test.mjs test/quickstart.test.mjs test/gallery.test.mjs test/collection-resources.test.mjs test/visual-editor.test.mjs test/storage.test.mjs test/site.test.mjs test/asqueel.test.mjs test/store-channel.test.mjs"
+    "test": "node --test test/server.test.mjs test/quickstart.test.mjs test/gallery.test.mjs test/collection-resources.test.mjs test/visual-editor.test.mjs test/storage.test.mjs test/site.test.mjs test/asqueel.test.mjs test/selection-projection.test.mjs test/store-channel.test.mjs",
+    "test:coverage": "mkdir -p coverage && node --test --experimental-test-coverage --test-coverage-include='src/**' --test-reporter=lcov --test-reporter-destination=coverage/lcov.info --test-reporter=spec --test-reporter-destination=stdout test/server.test.mjs test/quickstart.test.mjs test/gallery.test.mjs test/collection-resources.test.mjs test/visual-editor.test.mjs test/storage.test.mjs test/site.test.mjs test/asqueel.test.mjs test/selection-projection.test.mjs test/store-channel.test.mjs"
   },
   "engines": {
     "node": ">=22"
@@ -37,6 +37,7 @@
     "@asqueel/asqueel-js": "*"
   },
   "exports": {
+    "./resources/localization/localization.jsonl": "./src/resources/localization/localization.jsonl",
     "./node": "./src/node.mjs",
     "./bun": "./src/bun.mjs",
     "./storage": "./src/storage.mjs",

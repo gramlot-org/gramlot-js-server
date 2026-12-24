@@ -150,7 +150,7 @@ test('mount prefix: bootstrap URLs carry it once; requests carry it, outside it 
         assert.deepEqual(argument.resources, {
             collections: new GramlotServer().collections.map(({name,module,buildId})=>({name,url:"/app"+module,buildId})), css: ['/app/themes/gramlot-base/theme.css', ...collectionCss('/app'), '/app/themes/theme.css', 'local.css', 'https://cdn.example/remote.css',
                 '/app/assets/app.css', '/app/index.css'],
-            js: [{url: '/app/index_aux.js', group: null}],
+            js: [{url: '/app/index_aux.js?v=2baf5d2a9360d106', group: null}],
         });
         assert.ok(!html.includes('<link'));
         assert.ok(!html.includes('/app/app/'));
@@ -249,7 +249,7 @@ export class Page extends BasePage { main(root) { root.h1('One module'); } }
     const app = await startServer({pages: folder});
     try {
         const {argument} = bootstrap(await (await fetch(app.url + '/single')).text());
-        assert.deepEqual(argument.resources, {collections: new GramlotServer().collections.map(({name,module,buildId})=>({name,url:module,buildId})), css: ['/themes/gramlot-base/theme.css', ...collectionCss()], js: [{url: '/single_aux.js', group: null}]});
+        assert.deepEqual(argument.resources, {collections: new GramlotServer().collections.map(({name,module,buildId})=>({name,url:module,buildId})), css: ['/themes/gramlot-base/theme.css', ...collectionCss()], js: [{url: '/single_aux.js?v=d25c7f3d45cde36f', group: null}]});
         const response = await fetch(app.url + '/single_aux.js');
         assert.equal(response.status, 200);
         assert.ok(response.headers.get('content-type').startsWith('text/javascript'));

@@ -65,7 +65,7 @@ test('model fields, relations and ordered lookups use bound values', async () =>
     const calls = [];
     const db = new AsqueelDb(recipe().queries({async query(sql, params) {
         calls.push({sql, params});
-        return [{id:1, _state_name:'Capital'}, {id:2, _state_name:null}];
+        return [{id:1, _at_state_name:'Capital'}, {id:2, _at_state_name:null}];
     }}));
     assert.equal(db.pkey('invc.state'), 'code');
     assert.equal(db.capabilities.extended.table, true);
@@ -75,12 +75,12 @@ test('model fields, relations and ordered lookups use bound values', async () =>
         [['state','exact','ACT'],['account_name','istartswith',"A'B"]], ['-id'], 3);
     assert.deepEqual(query.columns, [
         {name:'id', dtype:'C', source:'invc.customer.id', name_long:null, name_short:null},
-        {name:'_state_name', dtype:'A', source:'invc.state.name', name_long:'State', name_short:null},
+        {name:'_at_state_name', dtype:'A', source:'invc.state.name', name_long:'State', name_short:null},
     ]);
     assert.equal(calls.length, 0);
     const rows = await query.fetch();
-    assert.deepEqual(rows, [{id:1, _state_name:'Capital'}, {id:2, _state_name:null}]);
-    assert.match(calls[0].sql,/AS "_state_name"/);
+    assert.deepEqual(rows, [{id:1, _at_state_name:'Capital'}, {id:2, _at_state_name:null}]);
+    assert.match(calls[0].sql,/AS "_at_state_name"/);
     assert.match(calls[0].sql,/ORDER BY .* DESC/);
     assert.match(calls[0].sql,/LIMIT 3/);
     assert.ok(!calls[0].sql.includes("A'B"));
@@ -99,7 +99,7 @@ test('an empty result preserves projection order and metadata before and after f
     }}));
     const query = db.query('invc.customer', ['@state.name','account_name']);
     const columns = query.columns;
-    assert.deepEqual(columns.map(column => column.name), ['_state_name','account_name']);
+    assert.deepEqual(columns.map(column => column.name), ['_at_state_name','account_name']);
     assert.equal(calls, 0);
     assert.deepEqual(await query.fetch(), []);
     assert.equal(calls, 1);
@@ -110,17 +110,17 @@ test('a hidden result name reuses only a preceding relation without fetching it'
     let calls = 0;
     const db = new AsqueelDb(recipe().queries({async query() {
         calls++;
-        return [{_state_name:'West', id:1}, {_state_name:null, id:2}];
+        return [{_at_state_name:'West', id:1}, {_at_state_name:null, id:2}];
     }}));
-    const fields = ['@state.name', 'id', '_state_name'];
+    const fields = ['@state.name', 'id', '_at_state_name'];
     const query = db.query('invc.customer', fields, [], ['id']);
-    assert.deepEqual(query.columns.map(column => column.name), ['_state_name', 'id']);
+    assert.deepEqual(query.columns.map(column => column.name), ['_at_state_name', 'id']);
     assert.equal(query.columns[0].source, 'invc.state.name');
     assert.equal(query.columns[0].name_long, 'State');
     assert.throws(() => db.query('invc.customer', fields.toReversed()), /column/);
     assert.throws(() => db.query('invc.customer', ['@state.name', '_unknown']), /column/);
     assert.equal(calls, 0);
-    assert.deepEqual(await query.fetch(), [{_state_name:'West', id:1}, {_state_name:null, id:2}]);
+    assert.deepEqual(await query.fetch(), [{_at_state_name:'West', id:1}, {_at_state_name:null, id:2}]);
     assert.equal(calls, 1);
 });
 
@@ -134,12 +134,12 @@ test('a physical field cannot share a result name with a relation', () => {
         const city = pkg.table({name:'city', pkey:'id'});
         city.column({name:'id', dtype:'I'});
         city.column({name:'state', dtype:'I'}).relation({related_column:'app.state.id'});
-        city.column({name:'_state_name', dtype:'T'});
+        city.column({name:'_at_state_name', dtype:'T'});
     });
     const db = new AsqueelDb(model.queries());
-    assert.equal(db.query('app.city', ['_state_name']).columns[0].source, 'app.city._state_name');
-    assert.throws(() => db.query('app.city', ['@state.name', '_state_name']), /Ambiguous/);
-    assert.throws(() => db.query('app.city', ['_state_name', '@state.name']), /Ambiguous/);
+    assert.equal(db.query('app.city', ['_at_state_name']).columns[0].source, 'app.city._at_state_name');
+    assert.throws(() => db.query('app.city', ['@state.name', '_at_state_name']), /Duplicate generated column '_at_state_name'/);
+    assert.throws(() => db.query('app.city', ['_at_state_name', '@state.name']), /Duplicate generated column '_at_state_name'/);
 });
 
 test('reject invalid fields, ordering and predicates before executing a query', () => {
