@@ -1,4 +1,13 @@
+import {GroupReport} from './group-report.mjs';
 import {Bag,createDecimal,PageStore as BasePageStore} from '@gramlot/gramlot/page';
+
+function initialGroupStructure(){
+    const cells=new Bag();
+    cells.setItem('dimension',null,{tag:'cell',field:'dimension',name:'Group',dtype:'T',width:'70%'});
+    cells.setItem('nrows',null,{tag:'cell',field:'nrows',name:'Count',dtype:'L',width:'30%'});
+    return new Bag({view_0:new Bag({rows_0:cells}),info:new Bag({columnsets:new Bag()})});
+}
+
 export class VirtualSelectionStore extends BasePageStore {
     static threshold=100;
     static numeric=[];
@@ -8,8 +17,10 @@ export class VirtualSelectionStore extends BasePageStore {
         this.owner='grid_'+crypto.randomUUID().replaceAll('-','');this.limit=null;this.revision=0;this.seed='';this.sort='';this.threshold=this.constructor.threshold;
         const {groupBy,fields}=this.constructor;
         if(groupBy && (!fields.includes(groupBy)||!/^[a-zA-Z_][a-zA-Z_0-9]*$/.test(groupBy))) throw new Error('Invalid grouping column');
+        this.data.setItem('selection_group_structure',initialGroupStructure());
         this.data.setItem('selection_groups',new Bag());
         this.pending=Promise.resolve();this.data.setItem('selection_ready',true);this.data.setItem('selection_window',new Bag());
+        if(groupBy)root.dataController({func:'selection_branch',subscribe_selection_branch:true});
         root.dataController({func:'selection_request',subscribe_selection_request:true});
     }
     selection_request(node,request) {
@@ -17,6 +28,41 @@ export class VirtualSelectionStore extends BasePageStore {
             if(this.closed)return;
             try{const result=await this.window(request);if(!this.closed)this.data.setItem('selection_window',result);}
             catch(error){if(!this.closed)this.data.setItem('selection_window',new Bag({request_id:request.request_id,error:error.message}));}
+        });
+    }
+    selection_branch(node,request) {
+        this.pending=this.pending.then(async()=>{
+            const current=this.report;
+            if(this.closed||!current||request.revision!=null&&current.revision!==request.revision)return;
+            const cache=this.table.cached(this.owner+':rows',this.adapter);
+            try {
+                let clear=false;
+                if(request.plan!=null){
+                    if(typeof request.plan!=='string'||request.plan.length>32768)throw Error('Invalid plan');
+                    const next=new GroupReport(this.constructor,JSON.parse(request.plan),request.tree,request.counter,current.revision+1);
+                    await next.read(cache);
+                    clear=current.selected.length>0;
+                    this.report=next;
+                    next.write(this.data);
+                }else if(request.keys!=null){
+                    current.filter(request.keys);
+                    if(JSON.stringify(request.keys)===JSON.stringify(current.selected))return;
+                    current.selected=request.keys;
+                    current.branchTotal=null;
+                    clear=true;
+                }else if(request.path&&current.tree){
+                    await current.read(cache,request.path);
+                    this.data.setItem('selection_group_metadata',current.meta.deepcopy());
+                    this.data.setItem('selection_groups',current.rows.deepcopy());
+                }else if(request.start!=null&&!current.tree){
+                    await current.read(cache,null,request.start,request.count);
+                    this.data.setItem('selection_groups',current.rows.deepcopy());
+                    this.data.setItem('selection_group_window',current.window);
+                }
+                if(clear)this.data.setItem('selection_window',new Bag({branch_revision:++this.revision}));
+            }catch(error){
+                this.data.setItem('selection_group_error',error.message);
+            }
         });
     }
     async connect() {
@@ -40,25 +86,42 @@ export class VirtualSelectionStore extends BasePageStore {
         const criteriaChanged=changed||seed!==this.seed||sorted_by!==this.sort;let records,window_ms=0;
         if(this.cached){const cache=this.table.cached(this.owner+':rows',this.adapter);
             if(changed||sorted_by!==this.sort){const tick=performance.now();await cache.sort(criteria.map(([f,d])=>'"'+f+'" '+(d==='a'?'ASC':'DESC')).join(', ')||null);this.timings.sort_ms=performance.now()-tick;}
-            if(changed||seed!==this.seed){const tick=performance.now();this.total=await cache.search(seed.trim()||null);this.timings.search_ms=performance.now()-tick;}
-            start=criteriaChanged?0:Math.min(start,Math.max(0,this.total-count));const tick=performance.now();records=await cache.fetch({start,count});window_ms=performance.now()-tick;
+            if(changed||seed!==this.seed){const tick=performance.now();this.total=this.baseTotal=await cache.search(seed.trim()||null);this.timings.search_ms=performance.now()-tick;}
+            if(groupBy&&(changed||seed!==this.seed)){
+                const old=this.report;
+                const plan=old?.plan??[{field:groupBy,mode:'break',caption:groupBy}];
+                this.report=new GroupReport(this.constructor,plan,old?.tree??true,old?.counter??true,(old?.revision??0)+1);
+                await this.report.read(cache);
+                this.report.write(this.data);
+            }
+            this.total=this.baseTotal;
+            const tick=performance.now();
+            if(this.report?.selected.length){
+                const filter=this.report.filter(this.report.selected);
+                this.report.branchTotal ??= await cache.query(filter).count();
+                this.total=this.report.branchTotal;
+                start=criteriaChanged?0:Math.min(start,Math.max(0,this.total-count));
+                const order=criteria.map(([field,d])=>'$'+field+(d==='a'?' ASC':' DESC'));
+                const order_by=[...order,...fields.filter(f=>!seen.has(f)).map(f=>'$'+f)].join(', ');
+                records=await cache.query({...filter,columns:fields.map(f=>'$'+f).join(', '),order_by,limit:count,offset:start}).fetch();
+            }else{
+                start=criteriaChanged?0:Math.min(start,Math.max(0,this.total-count));
+                records=await cache.fetch({start,count});
+            }
+            window_ms=performance.now()-tick;
         }else{
             if(criteriaChanged){let tick=performance.now();const tokens=seed.toLocaleLowerCase().trim().split(/\s+/).filter(Boolean);this.resident=this.records.filter(row=>{const text=Object.values(row).filter(v=>typeof v==='string').join(' ').toLocaleLowerCase();return tokens.every(t=>text.includes(t));});this.timings.search_ms=performance.now()-tick;tick=performance.now();
                 this.resident.sort((a,b)=>{for(const [field,d] of criteria){let x=a[field],y=b[field];if(numeric.includes(field)){x=x===null?null:Number(x);y=y===null?null:Number(y);}const cmp=x===y?0:x===null?1:y===null?-1:x<y?-1:1;if(cmp)return d==='a'?cmp:-cmp;}return 0;});this.timings.sort_ms=performance.now()-tick;this.total=this.resident.length;}
             records=this.resident;start=0;
         }
-        if(groupBy && (changed || seed!==this.seed)){
+        if(groupBy && !this.cached && (changed || seed!==this.seed)){
+            this.report=null;
+            for(const name of ['window','metadata','state'])this.data.setItem('selection_group_'+name,null);
+            this.data.setItem('selection_group_structure',initialGroupStructure());
             const groups=new Bag();
-            let result;
-            if(this.cached){
-                const cached=this.table.cached(this.owner+':rows',this.adapter);
-                const field='$'+groupBy;
-                result=await cached.query({columns:field+' AS dimension, COUNT(*) AS nrows',group_by:field,order_by:field}).fetch();
-            }else{
                 const counts=new Map();
                 for(const row of this.resident)counts.set(row[groupBy],(counts.get(row[groupBy])??0)+1);
-                result=Array.from(counts,([dimension,nrows])=>({dimension,nrows}));
-            }
+            const result=Array.from(counts,([dimension,nrows])=>({dimension,nrows}));
             result.forEach(({dimension,nrows},index)=>groups.setItem('g'+index,null,{dimension,nrows:Number(nrows)}));
             if(!this.closed)this.data.setItem('selection_groups',groups);
         }
