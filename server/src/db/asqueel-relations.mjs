@@ -227,3 +227,21 @@ export function fieldcell(source, table, field) {
     const getter = path.replace(/[@.]/g, '_');
     return {...result, caption_field:path, field_getter:getter, sqlcolumn:key + ',' + path + ' AS ' + getter};
 }
+
+// Resolve the path on the server. A to-one prefix belongs to the next many scope.
+export function measurePath(source, table, field) {
+    if (typeof field !== 'string' || !/^(?:@[A-Za-z_]\w*\.)+[A-Za-z_]\w*$/.test(field)) throw Error('Expected a related field');
+    const parts = field.split('.');
+    const leaf = parts.pop(), scopes = [], path = [];
+    for (const step of parts) {
+        const links = edges(source, table).filter(e => e.label === step);
+        if (links.length !== 1) throw Error('Unknown or ambiguous relation');
+        const edge = links[0];
+        path.push(step);
+        if (edge.mode === 'M') scopes.push(path.splice(0).join('.'));
+        table = edge.destination;
+    }
+    const column = members(tableNode(source, table), 'columns').find(c => c.label === leaf);
+    if (!column) throw Error('Unknown aggregate field');
+    return {scopes:scopes.reverse(), dtype:text(column,'dtype'), expression:path.length ? [...path,leaf].join('.') : '$'+leaf};
+}
