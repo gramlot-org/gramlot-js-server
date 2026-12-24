@@ -138,8 +138,8 @@ test('a physical field cannot share a result name with a relation', () => {
     });
     const db = new AsqueelDb(model.queries());
     assert.equal(db.query('app.city', ['_at_state_name']).columns[0].source, 'app.city._at_state_name');
-    assert.throws(() => db.query('app.city', ['@state.name', '_at_state_name']), /Ambiguous/);
-    assert.throws(() => db.query('app.city', ['_at_state_name', '@state.name']), /Ambiguous/);
+    assert.throws(() => db.query('app.city', ['@state.name', '_at_state_name']), /Duplicate generated column '_at_state_name'/);
+    assert.throws(() => db.query('app.city', ['_at_state_name', '@state.name']), /Duplicate generated column '_at_state_name'/);
 });
 
 test('reject invalid fields, ordering and predicates before executing a query', () => {
