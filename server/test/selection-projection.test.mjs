@@ -87,3 +87,14 @@ test('the resolver supplies each inverse edge to the Grid aggregate prompt',()=>
     const rows=relationLevel(source,[spec.table],{table:spec.table,path:path+'@taxes'});
     assert.equal(rows.getNode('note').attr.many_path,'invc_invoice_row_invoice_id.taxes');
 });
+
+test('dragging a relation whose numeric key is cached adds only the text caption',()=>{
+    const initial=new Projection({...spec,columns:'$id,$invoice_id',fields:['id','invoice_id']},source);
+    const p=initial.change(add('@invoice_id'));
+    assert.equal(p.extra.size,1);
+    const caption=p.cells.get('invoice_id').field_getter;
+    assert.equal(caption,'_invoice_id_label');
+    assert.equal(p.extra.get(caption).dtype,'T');
+    assert.ok(!p.totalFields.has(caption));
+    assert.deepEqual(p.change(add('@invoice_id')).query,p.query);
+});

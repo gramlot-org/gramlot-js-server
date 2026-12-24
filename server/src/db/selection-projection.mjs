@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto';
 import {Bag} from '@gramlot/gramlot/page';
-import {columnPath,fieldcell,measurePath} from './asqueel-relations.mjs';
+import {columnPath,fieldcell,measurePath} from './relation-model.mjs';
 
 const identifier = /^[a-zA-Z_]\w*$/;
 const normalize = type => ({A:'T',C:'T',I:'L'}[type] ?? type);
@@ -105,6 +105,7 @@ export class Projection {
         if (target!=null&&!this.visible.includes(target)) throw Error('The destination column is no longer visible.');
         const next=Object.create(Projection.prototype);
         Object.assign(next,this,{cells:new Map(this.cells),extra:new Map(this.extra),paths:new Map(this.paths),visible:[...this.visible]});
+        const requested=field;
         if (placement!=='remove') field=columnPath(this.source,this.spec.table,field);
         if (operations!=null && placement!=='remove') {
             const item=measure(this.source,this.spec.table,field,operations,separator);
@@ -112,17 +113,17 @@ export class Projection {
             if (this.spec.fields.includes(field)) throw Error('Duplicate column alias');
             next.extra.set(field,item);
             next.cells.set(field,item);
-        } else if (placement!=='remove' && !next.cells.has(field)) {
+        } else if (placement!=='remove' && (requested!==field || !next.cells.has(field))) {
             const cell=fieldcell(this.source,this.spec.table,field);
-            const add=(path,key)=>{
+            const add=(path,key,dtype)=>{
                 if (next.paths.has(path)) return next.paths.get(path);
                 if (next.fields.includes(key)) throw Error('Duplicate column alias');
-                next.extra.set(key,{expression:(path.startsWith('@')?'':'$')+path+' AS '+key,dtype:normalize(cell.dtype)});
+                next.extra.set(key,{expression:(path.startsWith('@')?'':'$')+path+' AS '+key,dtype});
                 next.paths.set(path,key);
                 return key;
             };
-            field=add(field,cell.field);
-            const getter=cell.caption_field?add(cell.caption_field,cell.field_getter):field;
+            field=add(field,cell.field,normalize(cell.dtype));
+            const getter=cell.caption_field?add(cell.caption_field,cell.field_getter,'T'):field;
             next.cells.set(field,{field,name:cell.name,dtype:normalize(cell.dtype),field_getter:getter});
         }
         if (field===target) return next;
