@@ -159,6 +159,14 @@ export function relationLevel(source, roots, request) {
 export class AsqueelRelations extends AsqueelPage {
     static relationRoots = [];
 
+    fieldsTree(parent, options) {
+        if (!this.constructor.relationRoots.includes(options.table)) throw new Error('Relation root is not exposed');
+        const pane = relationTree(parent, options);
+        pane.setAttr({display:'flex',flex_direction:'column',flex:1,min_height:0});
+        pane.dataController({func:'gridFields.pick',selected:'^.selection'});
+        return pane;
+    }
+
     relation_tree(request) {
         const roots = this.constructor.relationRoots;
         if (!Array.isArray(roots)) throw new TypeError('relationRoots must be an array');
@@ -177,7 +185,7 @@ export function relationTree(parent, {datapath, table, treeAttributes = {}}) {
     pane.dataSetter({destination_path: '.internalNames', value: false});
     pane.dataSetter({destination_path: '.favorites', value: new Bag()});
     pane.dataController({func: 'treeFavoritesMount', favoriteKey, _onBuilt: true});
-    const label = pane.html_label();
+    const label = pane.html_label({display:'flex', align_items:'center', gap:'5px', padding:'3px 4px', font_size:'11px', font_weight:400});
     label.input({type: 'checkbox', value: '^.internalNames'});
     label.span('Internal names');
     const tree = pane.tree({...treeAttributes, storepath: '.store', hideValues: true, labelAttribute: 'caption',
@@ -188,4 +196,34 @@ export function relationTree(parent, {datapath, table, treeAttributes = {}}) {
         .dataController({func: 'treeFavoriteToggle', favoriteKey});
     actions.button({icon: 'info', title: 'Inspect attributes'}).dataController({func: 'treeInspect'});
     return pane;
+}
+
+/** Resolve a server-declared to-one path. Keep the key and project its caption. */
+export function fieldcell(source, table, field) {
+    if (!/^(?:@[A-Za-z_]\w*\.)*[A-Za-z_]\w*$/.test(field)) throw new TypeError('Invalid field path');
+    const steps = field.split('.');
+    const leaf = steps.pop();
+    let owner = table;
+    for (const step of steps) {
+        const links = edges(source, owner).filter(e => e.mode === 'O' && e.label === step);
+        if (links.length !== 1) throw new Error('Unknown or ambiguous relation');
+        owner = links[0].destination;
+    }
+    const column = members(tableNode(source, owner), 'columns').find(c => c.label === leaf);
+    if (!column) throw new Error('Unknown column');
+    const alias = field.replace(/[@.]/g, '_');
+    const key = steps.length ? field + ' AS ' + alias : '$' + leaf;
+    const result = {field:alias, field_getter:alias, name:caption(column), dtype:text(column,'dtype'), sqlcolumn:key};
+    const direct = edges(source, owner).filter(e => e.mode === 'O' && e.column.label === leaf);
+    if (!direct.length) return result;
+    if (direct.length !== 1) throw new Error('Ambiguous relation');
+    const link = direct[0];
+    result.related_table = link.destination;
+    const target = tableNode(source, link.destination);
+    const label = text(column, 'caption_field') ?? text(target, 'caption_field');
+    if (!label) return result;
+    if (!members(target, 'columns').some(c => c.label === label)) throw new Error('Unknown caption column');
+    const path = [...steps, link.label, label].join('.');
+    const getter = path.replace(/[@.]/g, '_');
+    return {...result, caption_field:path, field_getter:getter, sqlcolumn:key + ',' + path + ' AS ' + getter};
 }

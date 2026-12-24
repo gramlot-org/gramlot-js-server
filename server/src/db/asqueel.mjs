@@ -105,3 +105,5 @@ export class AsqueelDb extends UnsupportedDb {
         return query;
     }
 }
+
+export {VirtualSelectionStore} from './virtual-selection.mjs';
