@@ -72,6 +72,11 @@ export function relationLevel(source, roots, request) {
         Object.assign(attrs, {table: name, pkg, node_kind: 'column'});
         const dtype = text(column, 'dtype');
         if (dtype === null) throw new Error('Missing field type');
+        if (!level.many.length) {
+            attrs.fieldcellattr = {name:caption(column), dtype};
+            for (const key of ['format','width'])
+                if (typeof attrs[key] === 'string') attrs.fieldcellattr[key] = attrs[key];
+        }
         level.item(bag, column.label, caption(column), dtype, null, attrs);
         for (const edge of relations.filter(item => item.mode === 'O' && item.column.label === column.label)) {
             level.relation(bag, edge);
