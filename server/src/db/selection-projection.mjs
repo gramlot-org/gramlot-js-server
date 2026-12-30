@@ -44,7 +44,7 @@ function measure(source, table, field, operations, separator=', ') {
     return {field:alias, name,dtype,expression,params};
 }
 
-export function totalsProjection(plan, fields) {
+export function totalsProjection(plan, fields, aggregate=true) {
     if (typeof plan!=='string'||plan.length>32768) throw Error('Invalid totals request');
     const trees=JSON.parse(plan), sqlparams={};
     if (!Array.isArray(trees)||!trees.length||trees.length>64) throw Error('Invalid number of totals');
@@ -67,7 +67,7 @@ export function totalsProjection(plan, fields) {
         }
         throw Error('Unsupported total');
     }
-    return {columns:trees.map((tree,i)=>'SUM('+compile(tree)+') AS grid_sum_'+i).join(', '),sqlparams,size:trees.length};
+    return {columns:trees.map((tree,i)=>(aggregate?'SUM(':'(')+compile(tree)+') AS grid_sum_'+i).join(', '),sqlparams,size:trees.length};
 }
 
 export class Projection {

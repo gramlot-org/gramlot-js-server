@@ -8,7 +8,7 @@ import {toTytx} from '@genrojs/tytx';
 import {readAnswer} from '@gramlot/gramlot/documents';
 import {VisualEditorDocuments} from '../src/visual-editor.mjs';
 import {GramlotServer} from '@gramlot/gramlot/server';
-import {Page, VisualEditor} from '@gramlot/gramlot/page';
+import {Page} from '@gramlot/gramlot/page';
 const {startServer} = await import(globalThis.Bun ? '../src/bun.mjs' : '../src/node.mjs');
 
 const root = fileURLToPath(new URL('.', import.meta.url));
@@ -73,7 +73,7 @@ test('configured page exposes document commands only on its editor and serves sa
     const document = await service.document('page');
     class EditorPage extends Page {
         async main(root) {
-            new VisualEditor(root, {datapath:'__editor', dataRoot:'', codeDocument:await service.document('page')});
+            root.dataSetter({destination_path:'codeDocument',value:await service.document('page')});
         }
         editor_document_save(params) { return service.save(params); }
         editor_document_preview(root, params) { return service.preview(root, params); }

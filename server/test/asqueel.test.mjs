@@ -20,6 +20,10 @@ test('the root level shows the columns, each foreign key after its column, then 
     assert.deepEqual([name.getAttr('node_kind'), name.getAttr('dtype'), name.getAttr('pkg'), name.getAttr('table')],
         ['column', 'T', 'invc', 'customer']);
     assert.equal(name.getAttr('_meta'), null);
+    const cell = name.getAttr('fieldcellattr');
+    assert.equal(cell.name, 'Customer');
+    assert.equal(cell.dtype, 'T');
+    assert.ok(Object.keys(cell).every(key=>['name','dtype','format','width'].includes(key)));
     const state = level.getNode('@state');
     assert.ok(state.resolver instanceof TreeStoreResolver);
     assert.deepEqual([state.getAttr('dtype'), state.getAttr('relation_direction'), state.getAttr('caption')],
