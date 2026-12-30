@@ -49,7 +49,7 @@ test('the file foo_aux.js of the page is the logic; its bundle has no copy of th
 test('the window core module exports every name of the core page entry, so a Logic imports Bag and createDecimal', async () => {
     // The names are read from the core entry; the window runtime (standalone.js) exports each of them.
     assert.deepEqual(pageNames, Object.keys(await import('@gramlot/gramlot/page')));
-    for (const name of ['Page', 'IndexPage', 'IndexLogic', 'mountIndexPage', 'Bag', 'BagNode', 'createDecimal', 'ServerAdapter', 'VisualEditor', 'SourceImport']) {
+    for (const name of ['Page', 'IndexPage', 'IndexLogic', 'mountIndexPage', 'Bag', 'BagNode', 'createDecimal', 'ServerAdapter', 'FramePage', 'MultiFramePage', 'SettingsPane']) {
         assert.ok(pageNames.includes(name), name);
     }
     const {metafile} = await bundle({...options, format: 'esm', metafile: true, entryPoints: [join(root, 'src/standalone.js')],
@@ -172,14 +172,18 @@ test('the Worker does not embed a data file beside the page', async t => {
     assert.doesNotMatch(result.text,/Companion sentinel/);
 });
 
-test('Visual Editor re-export uses the window Logic and SourcePicker, without another runtime', async t => {
-    const fixture = join(root, 'tests/fixtures/visual-editor-preview.mjs');
+test('IndexPage re-exports the window Logic and mount function without another runtime', async t => {
+    const fixture = join(root, 'tests/fixtures/index-preview.mjs');
     const previous = globalThis.GramlotStandalone;
     globalThis.GramlotStandalone = await import('../src/standalone.js');
     t.after(() => { globalThis.GramlotStandalone = previous; });
     const logic = await logicModule(fixture, await loadPage(fixture));
     const code = await logicBundle(logic, options);
     const module = await import(`data:text/javascript,${encodeURIComponent(code)}`);
-    assert.equal(module.Logic, globalThis.GramlotStandalone.VisualEditorLogic);
-    assert.doesNotMatch(code, /class SourcePicker|class GramlotBuilder/);
+    assert.equal(typeof module.Logic, 'function');
+    assert.equal(module.Logic, globalThis.GramlotStandalone.IndexLogic);
+    assert.equal(typeof module.mountIndexPage, 'function');
+    assert.equal(module.mountIndexPage, globalThis.GramlotStandalone.mountIndexPage);
+    assert.match(code, /globalThis\.GramlotStandalone/);
+    assert.doesNotMatch(code, /class IndexLogic|function mountIndexPage|class GramlotBuilder/);
 });
